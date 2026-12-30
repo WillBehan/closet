@@ -62,7 +62,7 @@ const el = () => ({ innerHTML:'', value:'', hidden:false, dataset:{}, style:{}, 
 const found = {}, listen = { addEventListener(){} };
 const errors = [];       // what the page wrote to the browser's error log
 const page = vm.createContext({ console:{ ...console, error:e => errors.push(e) }, URL, Blob, AbortSignal, FormData, crypto, setTimeout, scrollTo(){}, navigator:{ onLine:true }, innerWidth:390, innerHeight:844,
-  matchMedia:() => ({ matches:true }), requestAnimationFrame(){},          // reduced motion, so nothing waits for an animation
+  matchMedia:() => ({ matches:true }), requestAnimationFrame(){}, Image:function(){},          // reduced motion, so nothing waits for an animation
   document:{ ...listen, querySelector:s => found[s] = found[s] || el(), querySelectorAll:() => [], createElement:el, body:el() } });
 page.window = Object.assign(page, listen);
 vm.runInContext(code, page);
@@ -297,9 +297,9 @@ test('Cancel after a lost reply takes the save back, or keeps the picks if it ca
   await run(`put('outfits', { id:newId(), worn_on:'2020-01-02', item_ids:[a.id], logged_at:'${at(2)}' })`);
   run('DO.editOutfit(D.outfits[0].id)'); await settle();
   assert.equal(fake.db.outfits.length, 1, 'opening an old outfit drops the unsaved one too'); assert.equal(run('draft.editing.worn_on'), '2020-01-02');
-  run('DO.dropDraft(); draft.picks = [a.id]; go({ name:"log" })'); await trySave(); assert.equal(fake.db.outfits.length, 2);
-  run('DO.pick(a.id); go({ name:"closet" })'); await settle();
-  assert.equal(fake.db.outfits.length, 1, 'so does clearing the picks and leaving');
+  run('DO.dropDraft(); draft.picks = [a.id]'); await trySave(); assert.equal(fake.db.outfits.length, 2);
+  run('takeOff(a.id)'); await settle();
+  assert.equal(fake.db.outfits.length, 1, 'so does taking off every pick');
   run('DO.editOutfit(D.outfits[0].id)');
   run('draft.picks = [b.id]'); await trySave(); assert.equal(fake.db.outfits[0].item_ids[0], page.b.id);
   run('DO.dropDraft()'); await settle();
@@ -389,14 +389,78 @@ test('a home another device just used is not deleted', async () => {
   await assert.rejects(run('deleteHome(dorm)'), /another device/); assert.equal(fake.db.locations.length, 2);
   fake.db.items[0].places.pop(); await run('deleteHome(dorm)'); assert.equal(fake.db.locations.length, 1);
 });
-test('Log outfit moves on to today, and a save during a backup says so', async () => {
-  await ready(); await addItem(); run('$("#app").hidden = false; render()');
-  run(`draft.date = '2020-01-01'; go({ name:'log' })`); assert.equal(run('draft.date === today()'), true);
-  run(`draft.date = '2020-01-01'; draft.dated = true; go({ name:'closet' })`); assert.equal(run('draft.dated'), false);
-  run(`draft.picks = [D.items[0].id]; busy = true; saveOutfit()`); await settle();
+test('a save during a backup says so, and the page is blocked while saving', async () => {
+  await ready(); page.a = await addItem(); run('$("#app").hidden = false; render()');
+  run('draft.picks = [a.id]; busy = true; saveOutfit()'); await settle();
   assert(/Still working/.test(found['#note'].innerHTML)); assert.equal(run('draft.picks.length'), 1);
   run('busy = false; saveOutfit()'); assert.equal(found['#app'].inert, true); await settle();
   assert.equal(found['#app'].inert, false); assert.equal(fake.db.outfits.length, 1);
+});
+/* Two pairs of shoes, two of pants, one golf pants and one shirt. */
+const wardrobe = async () => {
+  await ready(); run('$("#app").hidden = false; render()');
+  for (const [name, type] of [['shoe1', 'Shoes'], ['shoe2', 'Shoes'], ['pants1', 'Pants'], ['pants2', 'Pants'], ['golf', 'Golf Pants'], ['tee', 'T-Shirts']]){
+    page.type = type; page.name = name;
+    page[name] = (await run(`put('items', newItem({ category_id:D.categories.find(c => c.name === type).id, color:name, created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`)).id;
+  }
+};
+const past = (worn_on, ids, style, logged) => { page.o = { worn_on, item_ids:ids, logged_at:logged, style }; return run(`put('outfits', { id:newId(), ...o })`); };
+const bar = () => run('[draft.picks, draft.filled].map(l => l.map(id => find("items", id).color).join("+")).join(" | ")');
+
+test('filled-in pieces come from the outfit worn last in that style', async () => {
+  await wardrobe(); const p = page;
+  run('render()'); assert.equal(bar(), ' | ', 'nothing to go on yet');
+  await past('2020-01-05', [p.tee, p.pants1, p.shoe1], 'everyday', at(1));
+  await past('2020-01-02', [p.pants2, p.shoe2], 'everyday', at(9));
+  await past('2020-01-08', [p.pants2, p.shoe2], null, at(9));
+  await past('2020-01-04', [p.golf, p.shoe2], 'elevated', at(1));
+  run('render()'); assert.equal(bar(), ' | pants1+shoe1', 'the day worn counts, not when it was logged, and blank styles are skipped');
+  await past('2020-01-05', [p.pants2, p.shoe1], 'everyday', at(2)); run('render()'); assert.equal(bar(), ' | pants2+shoe1', 'the same day: logged last wins');
+  run('setStyle("elevated")'); assert.equal(bar(), ' | shoe2', 'golf pants never fill in');
+  run('draft = freshDraft()'); await run(`patch('items', pants2, { gone_at:now() })`);
+  await run(`patch('items', shoe1, { places:[{ location_id:D.locations.find(l => l.id !== D.settings.current_location_id).id, at:now() }] })`);
+  run('render()'); assert.equal(bar(), ' | ', 'not owned, or at another home');
+});
+test('picking other shoes or bottoms replaces the filled-in ones', async () => {
+  await wardrobe(); const p = page; await past('2020-01-05', [p.pants1, p.shoe1], 'everyday', at(1)); run('render()');
+  assert.equal(found['#save'].disabled, true, 'only a suggestion, so nothing to save'); assert.equal(run('unsaved()'), false);
+  run('saveOutfit()'); await settle(); assert.equal(fake.db.outfits.length, 1);
+  run('pick(tee)'); assert.equal(bar(), 'tee | pants1+shoe1'); assert.equal(found['#save'].disabled, false); assert.equal(run('unsaved()'), true);
+  run('pick(shoe2)'); assert.equal(bar(), 'tee+shoe2 | pants1');
+  run('pick(golf)'); assert.equal(bar(), 'tee+shoe2+golf | ');
+  await past('2020-01-04', [p.pants2, p.shoe1], 'elevated', at(1));
+  run('setStyle("elevated")'); assert.equal(bar(), 'tee+shoe2+golf | ', 'a style change never doubles up or removes a pick');
+  run('saveOutfit()'); await settle();
+  const o = fake.db.outfits.at(-1); assert.equal(o.style, 'elevated'); assert.equal(o.item_ids.join(), [p.tee, p.shoe2, p.golf].join());
+});
+test('the bar follows today until it is touched, and a piece taken off stays off', async () => {
+  await wardrobe(); const p = page; await past('2020-01-05', [p.pants1, p.shoe1], 'everyday', at(1)); await past('2020-01-04', [p.pants1, p.shoe2], 'elevated', at(1));
+  run('draft.date = "2020-01-01"'); await run('refresh()'); assert.equal(run('draft.date === today()'), true, 'moves to today overnight');
+  run('takeOff(pants1)'); assert.equal(bar(), ' | shoe1'); await run('refresh()'); assert.equal(bar(), ' | shoe1');
+  run('setStyle("elevated")'); assert.equal(bar(), ' | shoe2');
+  run('CHANGE.date({ value:"2020-01-03" })'); await run('refresh()'); assert.equal(run('draft.date'), '2020-01-03', 'a chosen day stays'); assert.equal(bar(), ' | shoe2');
+  run('CHANGE.date({ value:"" })'); assert.equal(run('draft.date'), '2020-01-03');
+  run('pick(tee)'); await run('refresh()'); assert.equal(bar(), 'tee | shoe2', 'picks survive a reload');
+});
+test('editing an old outfit fills nothing in, and Undo brings back its style', async () => {
+  await wardrobe(); const p = page; await past('2020-01-05', [p.pants1, p.shoe1], 'everyday', at(1)); const { id } = await past('2020-01-02', [p.tee], null, at(1)); page.old = id;
+  run('render(); DO.editOutfit(old)'); assert.equal(bar(), 'tee | '); assert.equal(run('draft.style'), null);
+  run('pick(golf); saveOutfit()'); await settle(); const now = () => fake.db.outfits.find(o => o.id === id);
+  assert.equal(now().style ?? null, null, 'blank stays blank'); assert.equal(now().item_ids.length, 2);
+  run('DO.editOutfit(old); setStyle("elevated"); saveOutfit()'); await settle(); assert.equal(now().style, 'elevated');
+  run('DO.noteAction()'); await settle(); assert.equal(now().style, null); assert.equal(now().item_ids.length, 2);
+  run('DO.editOutfit(old); DO.deleteOutfit(old)'); await settle(); assert.equal(run('draft.editing'), null, 'deleting it ends the edit');
+});
+test('the star: add, take back, keep on Undo, and never delete an older favorite', async () => {
+  await wardrobe(); const save = async () => { run('pick(tee); pick(shoe1); saveOutfit()'); await settle(); }, note = () => found['#note'].innerHTML, press = async n => { run(`DO.noteAction(${n})`); await settle(); };
+  await save(); assert(/Outfit saved/.test(note()) && /aria-pressed="false"/.test(note()));
+  await press(1); assert.equal(fake.db.fits.length, 1); assert(/aria-pressed="true"/.test(note()) && /Undo/.test(note())); assert(/^[A-Z][a-z]{2} \d+$/.test(fake.db.fits[0].name));
+  await press(1); assert.equal(fake.db.fits.length, 0); assert.equal(fake.db.outfits.length, 1, 'the outfit stays');
+  fake.broken = (act, t) => t === 'fits'; await press(1); fake.broken = null; assert(/star didn/.test(note()) && /Undo/.test(note()), 'Undo survives a star that failed');
+  await press(1); await press(0); assert.equal(fake.db.outfits.length, 0); assert.equal(fake.db.fits.length, 1, 'Undo keeps the favorite');
+  await save(); assert(/aria-pressed="true" disabled/.test(note()), 'already a favorite'); await press(1); assert.equal(fake.db.fits.length, 1);
+  page.prompt = () => 'Rainy day'; run('DO.renameFit(D.fits[0].id)'); await settle(); assert.equal(fake.db.fits[0].name, 'Rainy day'); assert.equal(fake.db.fits[0].item_ids.length, 2);
+  run('pick(tee); DO.saveFit()'); await settle(); assert.equal(fake.db.fits.length, 2, 'a fit can be saved without wearing it'); assert.equal(fake.db.outfits.length, 1);
 });
 test('basic color names', () => {
   const name = run('pixelColor');
@@ -442,9 +506,10 @@ test('typed text is never treated as HTML', async () => {
   await ready();
   await run(`put('items', newItem({ category_id:D.categories[0].id, color:'<img src=x onerror=alert(1)>', created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
   await run(`put('fits', { id:newId(), name:'<b>x</b>', item_ids:[D.items[0].id] })`);
-  run('draft.picks = [D.items[0].id]; $("#app").hidden = false; render(); view.id = D.items[0].id; form = { item:D.items[0] }');
+  run('$("#app").hidden = false; pick(D.items[0].id); render(); savedNote(today(), draft.picks, () => {}); view.id = D.items[0].id; form = { item:D.items[0] }');
   const bad = /<img src=x|<b>x/;
   for (const s of run('Object.keys(SCREENS)')) assert(!bad.test(run(`SCREENS['${s}']()`)), s);
+  for (const s of ['#picks', '#menu', '#note']) assert(!bad.test(found[s].innerHTML), s);
   await run(`patch('items', D.items[0].id, { brand:'<b>x', description:'<b>x' })`); await run(`put('locations', { id:D.settings.current_location_id, name:'<b>x</b>' })`);
   await run(`put('outfits', { id:newId(), worn_on:today(), item_ids:[D.items[0].id], logged_at:now() })`); run('W = workOut(D)');
   for (const by of run('Object.keys(BY)')) assert(!bad.test(run(`ui.by = '${by}'; panelHTML(ALL) + panelHTML(D.categories[0].id)`)), by);
