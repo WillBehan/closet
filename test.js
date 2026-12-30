@@ -1,0 +1,322 @@
+// Run with: node test.js   (made-up data; never touches the real database)
+process.env.TZ = 'America/New_York';
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const code = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/<script>\n([\s\S]*?)<\/script>/)[1];
+
+/* A small stand-in for Supabase: one account, unique ids and names, and a private photo folder. */
+function fakeSupabase(uid){
+  const db = { categories:[], locations:[], items:[], outfits:[], fits:[], settings:[] }, photos = new Map(), log = [];
+  const f = { db, photos, log, broken:null, loseReply:false };        // broken: (what, name) => true to fail that call
+  const copy = v => JSON.parse(JSON.stringify(v)), down = { data:null, error:{ message:'down' }, status:0 };
+  f.from = t => {
+    let act = 'read', rows, opts, one = false, maybe = false, range, order; const tests = [];
+    const key = t === 'settings' ? 'user_id' : 'id';
+    const go = async () => {
+      log.push(`${act} ${t}`);
+      if (f.broken && f.broken(act, t)) return down;
+      let out = db[t].filter(r => tests.every(x => x(r)));
+      if (act === 'delete') db[t] = db[t].filter(r => !out.includes(r));
+      if (act === 'update') out.forEach(r => Object.assign(r, copy(rows)));
+      if (act === 'insert' || act === 'upsert'){
+        out = [];
+        for (const r of [rows].flat()){
+          const same = db[t].find(x => x[key] === r[key]);
+          if ((same && act === 'insert') || (['categories', 'locations'].includes(t) && db[t].some(x => x !== same && x.name === r.name)))
+            return { data:null, error:{ message:'taken', code:'23505' }, status:409 };
+          if (same) Object.assign(same, copy(r)); else db[t].push(copy(r));
+          out.push(same || db[t].at(-1));
+        }
+      }
+      if (f.loseReply && act !== 'read') { f.loseReply = false; return down; }
+      if (order) out = [...out].sort((a, b) => a[order] < b[order] ? -1 : 1);
+      if (range) out = out.slice(range[0], range[1] + 1);
+      if (one && !out.length) return maybe ? { data:null, status:200 } : { data:null, error:{ message:'no row' }, status:406 };
+      return { data:copy(one ? out[0] : out), status:200 };
+    };
+    const q = { select:() => q, order:c => { order = c; return q; }, range:(a, b) => { range = [a, b]; return q; }, limit:n => { range = [0, n-1]; return q; },
+      eq:(k, v) => { tests.push(r => r[k] === v); return q; }, in:(k, v) => { tests.push(r => v.includes(r[k])); return q; },
+      contains:(k, v) => { tests.push(r => v.every(x => r[k].includes(x))); return q; },
+      single:() => { one = true; return q; }, maybeSingle:() => { one = maybe = true; return q; },
+      insert:r => { act = 'insert'; rows = r; return q; }, upsert:r => { act = 'upsert'; rows = r; return q; },
+      update:r => { act = 'update'; rows = r; return q; }, delete:() => { act = 'delete'; return q; },
+      then:(a, b) => go().then(a, b) };
+    return q;
+  };
+  const file = async (what, work) => f.broken && f.broken(what, 'photos') ? { data:null, error:{ message:'down' } } : { data:await work(), error:null };
+  f.storage = { from:() => ({
+    upload:(p, b) => file('upload', () => { photos.set(p, b); return {}; }),
+    download:p => file('download', () => photos.get(p)),
+    remove:ps => file('remove', () => ps.forEach(p => photos.delete(p)) || []),
+    list:(dir, { limit, offset }) => file('list', () => [...photos.keys()].filter(p => p.startsWith(dir + '/')).sort().slice(offset, offset + limit).map(p => ({ name:p.slice(dir.length + 1) }))),
+    createSignedUrls:ps => file('sign', () => ps.map(p => ({ path:p, signedUrl:photos.has(p) ? URL.createObjectURL(photos.get(p)) : null })))
+  }) };
+  f.auth = { getSession:async () => ({ data:{ session:{ user:{ id:uid } } } }), signInWithPassword:async () => ({ data:{ user:{ id:uid } } }), signOut:async () => ({}) };
+  return f;
+}
+/* end of fake */
+
+// Just enough of a browser to load the page's code.
+const el = () => ({ innerHTML:'', value:'', hidden:false, dataset:{}, style:{}, classList:{ add(){}, remove(){} }, querySelector:() => null, focus(){}, scrollIntoView(){} });
+const found = {}, listen = { addEventListener(){} };
+const page = vm.createContext({ console, URL, Blob, AbortSignal, FormData, crypto, setTimeout, scrollTo(){}, navigator:{ onLine:true },
+  document:{ ...listen, querySelector:s => found[s] = found[s] || el(), createElement:el, body:el() } });
+page.window = Object.assign(page, listen);
+vm.runInContext(code, page);
+const run = src => vm.runInContext(src, page);
+const { wornThisRound, workOut, movedTo, changed, wornAfter, groups, bySort } = run('({ wornThisRound, workOut, movedTo, changed, wornAfter, groups, bySort })');
+
+const at = (day, time = '12:00') => new Date(`2030-01-${String(day).padStart(2, '0')}T${time}:00`).toISOString();
+const day = n => `2030-01-${String(n).padStart(2, '0')}`;
+const item = (id, added = 1, more = {}) => ({ id, category_id:'tee', group_id:id, places:[{ location_id:'home', at:at(added) }], washed_at:null, gone_at:null, created_at:at(added), ...more });
+const wore = (n, ids, logged = at(n, '08:00')) => ({ id:`o${n}${ids}${logged}`, worn_on:day(n), item_ids:ids, logged_at:logged });
+const round = (items, outfits, loc = 'home') => [...wornThisRound(items, outfits, 'tee', loc)].sort().join();
+const closet = (items, outfits) => workOut({ items, outfits, categories:[{ id:'tee', uses_hamper:true }, { id:'shoe', uses_hamper:false }], locations:[{ id:'home' }, { id:'dorm' }] });
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+test('a wear counts once per date, and an edit or delete corrects everything', () => {
+  const items = [item('a'), item('b'), item('s', 1, { category_id:'shoe' })];
+  let w = closet(items, [wore(3, ['a', 's']), wore(3, ['a'], at(3, '20:00')), wore(5, ['a'])]);
+  assert.equal(w.dates.get('a').join(), [day(5), day(3)].join());
+  assert(w.hamper.has('a') && !w.hamper.has('b') && w.worn.has('a'));
+  assert(!w.hamper.has('s'), 'shoes never enter the hamper');
+  w = closet(items, [wore(3, ['b'])]);
+  assert(!w.dates.get('a').length && !w.hamper.has('a') && !w.worn.has('a') && w.hamper.has('b'));
+});
+test('hamper: what came first, the wear or the wash', () => {
+  const dirty = (o, washed) => closet([item('a', 1, { washed_at:washed })], [o]).hamper.has('a');
+  assert(!dirty(wore(3, ['a'], at(10)), at(9)), 'an old day logged after a wash stays clean');
+  assert(dirty(wore(9, ['a'], at(9, '18:00')), at(9, '10:00')), 'wash then wear on the same day is dirty');
+  assert(!dirty(wore(9, ['a'], at(9, '08:00')), at(9, '10:00')), 'editing a morning outfit keeps its time, so it stays clean');
+  assert(!dirty(wore(7, ['a'], at(8, '08:00')), at(7, '21:00')), 'worn and washed Monday, logged Tuesday, is clean');
+  assert(dirty(wore(10, ['a']), at(9)), 'worn on a later day is dirty');
+});
+test('rotation: a round ends when the last piece is worn', () => {
+  const items = [item('a'), item('b')];
+  assert.equal(round(items, [wore(3, ['a'])]), 'a');
+  assert.equal(round(items, [wore(3, ['a']), wore(4, ['b'])]), '');
+  assert.equal(round(items, [wore(3, ['a']), wore(4, ['b']), wore(5, ['b'])]), 'b');
+  assert.equal(round(items, [wore(5, ['b']), wore(4, ['b']), wore(3, ['a'])]), 'b', 'order of logging does not matter');
+});
+test('rotation: new, moved, gone and faraway pieces do not break a round', () => {
+  const log = [wore(3, ['a']), wore(4, ['b']), wore(25, ['a'])], two = [item('a'), item('b')];
+  assert.equal(round([...two, item('new', 24)], log), 'a', 'a new piece does not reopen the finished round');
+  const moved = item('m', 1, { places:[{ location_id:'dorm', at:at(1) }, { location_id:'home', at:at(24) }] });
+  assert.equal(round([...two, moved], [...log, wore(20, ['m'])]), 'a', 'wears before the move do not count here');
+  assert.equal(round([...two, moved], [...log, wore(26, ['m'])]), 'a,m');
+  assert.equal(round([...two, item('g', 1, { gone_at:at(9) })], log), 'a');
+  assert.equal(round([...two, item('far', 1, { places:[{ location_id:'dorm', at:at(1) }] })], log), 'a');
+  assert.equal(round([item('late', 28)], [wore(2, ['late']), wore(28, ['late'])]), '', 'one piece is a whole round');
+});
+test('rotation: clothes added over several days, then last week logged', () => {
+  const items = [item('a', 10), item('b', 11), item('c', 11), item('d', 12)];
+  const log = [wore(3, ['b'], at(12)), wore(4, ['a'], at(12)), wore(5, ['c'], at(12))];
+  assert.equal(round(items, log), 'a,b,c');
+  assert.equal(round([...items, item('first', 9, { gone_at:at(20) })], log), 'a,b,c', 'giving away the first piece changes nothing');
+});
+test('rotation: adds and moves on the same day follow the logged time', () => {
+  const two = [item('a'), item('b')], done = [wore(20, ['a']), wore(21, ['b'], at(21, '09:00'))];
+  const evening = item('new', 21, { places:[{ location_id:'home', at:at(21, '19:00') }] });
+  assert.equal(round([...two, evening], done), '', 'added after the round ended');
+  assert.equal(round([...two, evening], [done[0], wore(21, ['b'], at(21, '20:00'))]), 'a,b', 'already there when it was logged');
+  const moved = item('m', 1, { places:[{ location_id:'dorm', at:at(1) }, { location_id:'home', at:at(21, '19:00') }] });
+  assert.equal(round([...two, moved], [wore(21, ['m'], at(21, '08:00'))]), '');
+  assert.equal(round([...two, moved], [wore(21, ['m'], at(21, '20:00'))]), 'm');
+  assert.equal(round([...two, moved], [wore(21, ['m'], at(22, '08:00'))]), '', 'logged the day after counts as before the move');
+});
+test('sorting, groups, moves and saves', () => {
+  const items = [item('a'), item('b', 2, { group_id:'a' }), item('c', 3)], w = closet(items, [wore(5, ['a']), wore(4, ['c'])]);
+  const sorted = [...items].sort(bySort(w.dates));
+  assert.equal(sorted.map(i => i.id).join(), 'b,c,a');
+  assert.equal(groups(sorted).map(g => g.map(i => i.id).join('+')).join(), 'b+a,c');
+  assert.equal(movedTo(items[0].places, 'home', at(9)), null, 'a repeated move adds nothing');
+  assert.equal(movedTo(items[0].places, 'dorm', at(9)).length, 2);
+  assert.equal(JSON.stringify(changed({ color:'red', brand:'', fit:null }, { color:'blue', brand:'', fit:null })), '{"color":"blue"}');
+});
+
+/* From here on, the page's own saving code runs against the stand-in. */
+const UID = '00000000-0000-4000-8000-000000000001';
+let fake;
+const boot = async (other = UID) => {
+  fake = page.fake = fakeSupabase(other); page.UID = other;
+  run(`sb = fake; uid = UID; D = null; busy = false; loading = false; draft = freshDraft(); form = null; formTouched = false; view = { name:'closet' }; links = new Map();
+    shrink = async () => new Blob(['small']); confirm = t => { asked = t; return answer; }; var asked = '', answer = true;`);
+};
+const settle = () => new Promise(r => setTimeout(r, 15));
+const ready = async () => { await boot(); await run(`setUp(['Home', 'Dorm'], 0)`); await run('load()'); };
+const addItem = (photo) => run(`put('items', newItem({ color:'Blue', photo_id:${photo ? `'${photo}'` : 'null'}, created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
+
+test('setup makes 15 tabs in order, and can be run again after a failure', async () => {
+  await boot();
+  fake.broken = (act, t) => act === 'insert' && t === 'settings';
+  await assert.rejects(run(`setUp(['Home'], 0)`));
+  fake.broken = null;
+  await run(`setUp(['Home'], 0)`);
+  assert.equal(fake.db.categories.length, 15); assert.equal(fake.db.locations.length, 1);
+  await run('load()');
+  assert.equal(run('D.categories.map(c => c.name).join()'), run('CATEGORIES.join()'));
+  assert.equal(fake.db.categories.filter(c => !c.uses_hamper).map(c => c.name).join(), 'Shoes,Suits,Ties,Accessories');
+});
+test('nothing is cleared if the closet exists or cannot be read', async () => {
+  await ready(); fake.log.length = 0;
+  await assert.rejects(run(`setUp(['X'], 0)`), /already set up/);
+  fake.broken = (act, t) => t === 'settings';
+  await assert.rejects(run(`setUp(['X'], 0)`));
+  assert(!fake.log.some(l => /delete|insert/.test(l)), fake.log.join());
+  await run('D = null, load()');
+  assert(!found['#gate'].innerHTML.includes('Set up a new closet'), 'a failed read is not a new closet');
+});
+test('backup and restore into another account, even after an interruption', async () => {
+  await ready();
+  const p1 = '00000000-0000-4000-8000-0000000000a1', p2 = '00000000-0000-4000-8000-0000000000a2';
+  for (const p of [p1, p2]) { fake.photos.set(`${UID}/${p}.jpg`, new Blob(['photo ' + p])); await addItem(p); }
+  await run(`put('outfits', { id:newId(), worn_on:today(), item_ids:[D.items[0].id], logged_at:now() })`);
+  await run(`put('fits', { id:newId(), name:'Usual', item_ids:[D.items[0].id] })`);
+  const before = fake, file = page.file = await run('makeBackup(() => {})');
+  const other = '00000000-0000-4000-8000-000000000002';
+  await boot(other);
+  fake.broken = (act, t) => act === 'insert' && t === 'outfits';
+  await assert.rejects(run('restore(file, () => {})'));
+  assert.equal(fake.db.settings.length, 0, 'an interrupted restore does not count as set up');
+  fake.broken = null;
+  await run('restore(file, () => {})');
+  for (const t of ['categories', 'locations', 'items', 'outfits', 'fits', 'settings']){
+    assert.equal(fake.db[t].length, before.db[t].length, t);
+    assert(fake.db[t].every(r => r.user_id === other), t);
+  }
+  assert.equal(fake.photos.size, 4);
+  assert.equal(await fake.photos.get(`${other}/${p2}.jpg`).text(), 'photo ' + p2);
+  await assert.rejects(run('restore(file, () => {})'), /already set up/);
+  for (const bad of [new Blob(['{"hello":1}']), file.slice(0, file.size - 3)]){
+    await boot(); page.bad = bad;
+    await assert.rejects(run('restore(bad, () => {})'), /Nothing was changed/);
+    assert.equal(fake.log.length, 0);
+  }
+});
+test('backup: missing photos ask first, all missing or a lost connection makes no file', async () => {
+  await ready();
+  const p1 = '00000000-0000-4000-8000-0000000000a1', p2 = '00000000-0000-4000-8000-0000000000a2';
+  await addItem(p1); await addItem(p2);
+  await assert.rejects(run('makeBackup(() => {})'), /Every photo/);
+  fake.photos.set(`${UID}/${p1}.jpg`, new Blob(['one']));
+  run('answer = false'); assert.equal(await run('makeBackup(() => {})'), null);
+  assert(/1 of 2 photos is missing[\s\S]*Blue/.test(run('asked')));
+  run('answer = true'); page.file = await run('makeBackup(() => {})');
+  fake.broken = act => act === 'download';
+  await assert.rejects(run('makeBackup(() => {})'), /down/);
+  await boot(); await run('restore(file, () => {})');
+  assert.equal(fake.db.items.filter(i => i.photo_id).length, 1);
+});
+test('an outfit whose reply was lost is saved once, and picks stay until then', async () => {
+  await ready(); await addItem();
+  run('draft.picks = [D.items[0].id]'); fake.loseReply = true;
+  run('saveOutfit()'); await settle();
+  assert.equal(run('draft.picks.length'), 1); assert.equal(run('D.outfits.length'), 0);
+  run('DO.noteAction()'); await settle();
+  assert.equal(fake.db.outfits.length, 1); assert.equal(run('draft.picks.length'), 0);
+  run('DO.noteAction()'); await settle();
+  assert.equal(fake.db.outfits.length, 0, 'Undo removes it');
+});
+test('a retried move is recorded once, and another device\'s move survives an edit', async () => {
+  await ready(); const { id } = await addItem(); page.id = id;
+  page.dorm = fake.db.locations.find(l => l.name === 'Dorm').id;
+  fake.loseReply = true;
+  await assert.rejects(run('moveItem(id, dorm, now())')); await run('moveItem(id, dorm, now())');
+  assert.equal(fake.db.items[0].places.length, 2); assert.equal(run('D.items[0].places.length'), 2);
+  fake.db.items[0].washed_at = at(1);
+  await run(`patch('items', id, changed(D.items[0], { color:'Red' }))`);
+  assert.equal(fake.db.items[0].washed_at, at(1)); assert.equal(fake.db.items[0].color, 'Red');
+});
+test('wash and Undo', async () => {
+  await ready(); await addItem(); await addItem();
+  fake.db.items[0].washed_at = at(1); await run('load()');
+  run('wash(D.items)'); await settle();
+  assert(fake.db.items.every(i => i.washed_at && i.washed_at !== at(1)));
+  run('DO.noteAction()'); await settle();
+  assert.equal(fake.db.items.map(i => i.washed_at).sort().join(), [at(1), null].sort().join());
+});
+test('deleting checks other devices first, and shared photos stay', async () => {
+  await ready(); const p = '00000000-0000-4000-8000-0000000000a1';
+  for (const n of ['', '-small']) fake.photos.set(`${UID}/${p}${n}.jpg`, new Blob(['x']));
+  const a = await addItem(p), b = await addItem(p); page.a = a; page.b = b;
+  fake.db.outfits.push({ id:'x', user_id:UID, worn_on:day(1), item_ids:[a.id], logged_at:at(1) });
+  await assert.rejects(run('deleteItem(a)'), /another device/); assert.equal(fake.db.items.length, 2);
+  await run('deleteItem(b)'); assert.equal(fake.photos.size, 2);
+  fake.db.outfits = []; await run('deleteItem(a)'); assert.equal(fake.photos.size, 0);
+});
+test('saving an item: a retry keeps one copy and its photo, and a shared photo survives a replacement', async () => {
+  await ready();
+  page.FormData = function(form){ return Object.entries(form); };
+  const home = run('D.settings.current_location_id'), tee = run('D.categories[0].id'), p1 = '00000000-0000-4000-8000-0000000000a1', p2 = '00000000-0000-4000-8000-0000000000a2';
+  page.typed = { category_id:tee, location:home, color:' Blue ', brand:'', fit:'', gift_from:'' };
+  const photo = id => `{ id:'${id}', large:new Blob(['big']), little:new Blob(['little']) }`;
+  run(`form = { item:newItem(), at:now(), uploaded:null, photo:${photo(p1)} }`);
+  fake.broken = (act, t) => t === 'items';
+  await assert.rejects(run('saveItem(typed)'));
+  fake.broken = null; await run('saveItem(typed)');
+  assert.equal(fake.db.items.length, 1); assert.equal(fake.db.items[0].color, 'Blue');
+  assert(fake.photos.has(`${UID}/${p1}.jpg`) && fake.photos.has(`${UID}/${p1}-small.jpg`));
+  await addItem(p1);
+  for (const n of [0, 1]){
+    run(`form = { item:{ ...D.items[${n}] }, before:{ ...D.items[${n}] }, uploaded:null, photo:${photo(p2)} }`);
+    await run('saveItem(typed)');
+    assert.equal(fake.photos.has(`${UID}/${p1}.jpg`), n === 0, 'kept while the duplicate still uses it');
+  }
+});
+test('a home another device just used is not deleted', async () => {
+  await ready(); page.dorm = fake.db.locations.find(l => l.name === 'Dorm').id;
+  await addItem(); fake.db.items[0].places.push({ location_id:page.dorm, at:at(2) });
+  await assert.rejects(run('deleteHome(dorm)'), /another device/); assert.equal(fake.db.locations.length, 2);
+  fake.db.items[0].places.pop(); await run('deleteHome(dorm)'); assert.equal(fake.db.locations.length, 1);
+});
+test('Log outfit moves on to today, and a save during a backup says so', async () => {
+  await ready(); await addItem(); run('$("#app").hidden = false; render()');
+  run(`draft.date = '2020-01-01'; go({ name:'log' })`); assert.equal(run('draft.date === today()'), true);
+  run(`draft.date = '2020-01-01'; draft.dated = true; go({ name:'closet' })`); assert.equal(run('draft.dated'), false);
+  run(`draft.picks = [D.items[0].id]; busy = true; saveOutfit()`); await settle();
+  assert(/Still working/.test(found['#note'].innerHTML)); assert.equal(run('draft.picks.length'), 1);
+  run('busy = false; saveOutfit()'); assert.equal(found['#app'].inert, true); await settle();
+  assert.equal(found['#app'].inert, false); assert.equal(fake.db.outfits.length, 1);
+});
+test('basic color names', () => {
+  const name = run('pixelColor');
+  for (const [rgb, want] of [[[20,20,22],'Black'], [[245,243,238],'White'], [[128,128,130],'Gray'], [[70,70,72],'Dark gray'], [[185,185,188],'Light gray'],
+    [[200,30,35],'Red'], [[110,25,40],'Dark red'], [[240,170,180],'Pink'], [[235,120,30],'Orange'], [[240,210,50],'Yellow'], [[40,150,70],'Green'], [[25,70,45],'Dark green'],
+    [[85,90,50],'Dark green'], [[40,80,200],'Blue'], [[30,40,75],'Dark blue'], [[160,200,235],'Light blue'], [[110,50,160],'Purple'], [[130,85,50],'Brown'], [[215,195,160],'Light brown']])
+    assert.equal(name(...rgb), want, rgb.join());
+});
+test('photo color: a plain background is left out unless the clothes match it', () => {
+  const photo = (back, shirt) => { const px = []; for (let y = 0; y < 60; y++) for (let x = 0; x < 60; x++) px.push(...(x > 14 && x < 45 && y > 14 && y < 45 ? shirt : back), 255); return run('mainColor')(px, 60, 60); };
+  assert.equal(photo([250,250,250], [30,40,75]), 'Dark blue');
+  assert.equal(photo([130,85,50], [245,245,245]), 'White');
+  assert.equal(photo([250,250,250], [244,244,244]), 'White', 'white on white');
+  const logo = []; for (let i = 0; i < 3600; i++) logo.push(...(i % 60 > 27 && i % 60 < 32 ? [200,30,35] : [20,20,22]), 255);
+  assert.equal(run('mainColor')(logo, 60, 60), 'Black', 'a small logo on a shirt that fills the photo does not win');
+});
+test('a photo fills in the color, but never over what was typed', async () => {
+  await ready(); const box = found['#fColor'] = el();
+  run('form = { item:newItem() }; var guess = guessColor');
+  const pick = color => { page.color = color; page.input = { files:[{}] }; return run('guessColor = async () => color; CHANGE.photo(input)'); };
+  await pick('Red'); assert.equal(box.value, 'Red');
+  await pick('Blue'); assert.equal(box.value, 'Blue', 'a second photo replaces the first suggestion');
+  box.value = 'Teal'; await pick('Green'); assert.equal(box.value, 'Teal');
+  run('guessColor = guess'); assert.equal(await run('guessColor(new Blob([]))'), '', 'a failure is only an empty suggestion');
+});
+test('typed text is never treated as HTML', async () => {
+  await ready();
+  await run(`put('items', newItem({ color:'<img src=x onerror=alert(1)>', created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
+  await run(`put('fits', { id:newId(), name:'<b>x</b>', item_ids:[D.items[0].id] })`);
+  run('draft.picks = [D.items[0].id]; $("#app").hidden = false; render(); view.id = D.items[0].id; form = { item:D.items[0] }');
+  for (const s of run('Object.keys(SCREENS)')) assert(!/<img src=x|<b>x/.test(run(`SCREENS['${s}']()`)), s);
+});
+test('more than 1,000 outfits all load', async () => {
+  await ready();
+  for (let i = 0; i < 2300; i++) fake.db.outfits.push({ id:'o' + i, user_id:UID, worn_on:day(1), item_ids:[], logged_at:at(1) });
+  await run('load()'); assert.equal(run('D.outfits.length'), 2300);
+});
+
+(async () => {
+  await settle(); let bad = 0;
+  for (const [name, fn] of tests) try { await fn(); console.log('ok   ' + name); } catch(e){ bad++; console.log('FAIL ' + name + '\n' + e.stack); }
+  console.log(bad ? `${bad} failed` : `All ${tests.length} passed`); process.exit(bad ? 1 : 0);
+})();

@@ -1,0 +1,6 @@
+# Private or working files that must never reach the public repository
+docs/
+*.json
+*.closetbackup
+.claude/
+.DS_Store
