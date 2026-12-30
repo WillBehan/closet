@@ -1,3 +1,4 @@
 - `wood.jpg`: cropped from an Unsplash photo (image 1736506159893-22cca29b8018), Unsplash License
 - `hanger.png`: cut out of an Unsplash photo (image 1689887883155-ea1e241b34d7) and recolored, Unsplash License
+- `weave.jpg`: made for this project with a script, no license needed
 - `jost.woff2`, `marcellus.woff2`: Google Fonts, SIL Open Font License, see the two OFL files

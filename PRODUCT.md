@@ -37,7 +37,9 @@ A private closet that works out wears, the hamper and each category's rotation f
 
 **What it does**
 - 12 types of clothes to start with, plus Everything. Settings can add, rename, reorder, combine and delete types, and choose which use the hamper. Clothes are hung on racks of at most 15, never worn and least recently worn first. Racks can be grouped by home, color, type, last worn, rotation, fit, or not at all.
-- Items with photo, type, color, brand, optional description, fit, home and gift giver, plus times worn, dates worn and past homes. A basic color is suggested from the photo.
+- Kinds inside a type, such as Jeans, Sweatpants and Golf Pants inside Pants. They are chosen at the top of the tab and edited in Settings.
+- A hamper button on the right shows what needs washing, by type. Its washing machine marks everything at the current home clean.
+- Items with photo, type, optional kind, color, brand, optional description, fit, home and gift giver, plus times worn, dates worn and past homes. A basic color is suggested from the photo.
 - An outfit bar that logs today or a past day as Everyday or Elevated and fills in the last Pants and Shoes. Saved fits, outfit history, hamper and "I did the wash", moving, duplicating, "No longer have", backup and restore.
 
 **Limits**
@@ -67,7 +69,7 @@ A private closet that works out wears, the hamper and each category's rotation f
 - `docs/designs/closet.md`: the full plan and rules. `docs/designs/closet-look.md`: the design. Both are kept out of the repository.
 - `index.html`: the working app.
 - `test.js`: tests for the rules and saving.
-- `assets/`: the walnut and hanger pictures and both fonts, with their licenses.
+- `assets/`: the walnut, hanger and woven basket pictures and both fonts, with their licenses.
 - No real clothing photos or logo yet. Do not present made-up clothes as the owner's.
 
 ## Product Principles

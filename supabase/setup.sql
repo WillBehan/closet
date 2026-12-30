@@ -1,6 +1,6 @@
 -- Closet database. Paste into the Supabase SQL editor and run it.
--- Safe to run again: it never deletes anything. The only saved rows it changes are the clothing
--- types after Golf Pants, which move down one place, once, to make room for Pants.
+-- Safe to run again: it never deletes anything. The only saved rows it changes, once each, are the
+-- clothing types (to make room for Pants and to add kinds) and the kind of pieces that already say it.
 -- Also turn off new sign-ups and anonymous sign-ins in the Authentication settings.
 
 -- Keys are (user_id, id), so a backup can be restored into another account.
@@ -67,6 +67,24 @@ create table if not exists public.settings (
 -- Added with the closet design. A blank style means the outfit was not saved from the outfit bar.
 alter table public.items   add column if not exists description text not null default '';
 alter table public.outfits add column if not exists style text check (style in ('everyday', 'elevated'));
+
+-- Kinds inside a type, such as Jeans inside Pants. The first run fills in a few and sorts pieces whose
+-- description already says their kind. Later runs change nothing here.
+alter table public.items add column if not exists subtype text not null default '';
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'categories' and column_name = 'subtypes') then
+    alter table public.categories add column subtypes jsonb not null default '[]' check (jsonb_typeof(subtypes) = 'array');
+    update public.categories set subtypes = '["Jeans", "Sweatpants", "Golf Pants"]' where name = 'Pants';
+    update public.categories set subtypes = '["Work Shirts", "Suits"]' where name = 'Work Shirts & Suits';
+    update public.categories set subtypes = '["Ties", "Hats", "Belts"]' where name in ('Ties & Accessories', 'Accessories');
+    update public.items i set subtype = k.kind
+      from public.categories c, lateral jsonb_array_elements_text(c.subtypes) as k(kind)
+      where c.user_id = i.user_id and c.id = i.category_id and i.subtype = ''
+        and i.description ~* ('(^| )' || regexp_replace(k.kind, '(Tie|Hat|Belt|Shirt|Suit)s$', '\1') || '$');
+  end if;
+end $$;
 
 -- Adds the Pants type to closets made before it existed, right after Golf Pants.
 do $$

@@ -170,7 +170,7 @@ test('racks: every way of grouping holds every piece once, and copies stay with 
   const at2 = id => [{ location_id:id, at:at(1) }];
   const items = [item('a', 1, { color:'Navy', fit:'loose' }), item('b', 2, { color:'Red', group_id:'a', places:at2('home') }), item('c', 3, { color:'Red', group_id:'a', places:at2('dorm') }),
     item('d', 4, { color:'', category_id:'shoe', places:at2('dorm') }), item('e', 5, { color:'Navy', group_id:'a' })];
-  const d = { items, outfits:[wore(5, ['a']), wore(6, ['c'])], categories:[{ id:'tee', name:'T-Shirts', uses_hamper:true }, { id:'shoe', name:'Shoes', uses_hamper:false }],
+  const d = { items, outfits:[wore(5, ['a']), wore(6, ['c'])], categories:[{ id:'tee', name:'T-Shirts', uses_hamper:true, subtypes:[] }, { id:'shoe', name:'Shoes', uses_hamper:false, subtypes:[] }],
     locations:[{ id:'dorm', name:'Dorm' }, { id:'home', name:'Home' }], settings:{ current_location_id:'home' } };
   const w = workOut(d), order = [...items].sort(bySort(w.dates));
   const show = by => racks(by, order, d, w, day(20)).map(r => `${r.title}=${r.cards.map(c => c.map(i => i.id).join('+')).join(' ')}`).join(' | ');
@@ -400,7 +400,7 @@ test('a save during a backup says so, and the page is blocked while saving', asy
 });
 /* Two pairs of shoes, two of pants, one golf pants and one shirt. */
 const wardrobe = async () => {
-  await ready(); await run(`put('categories', { id:newId(), name:'Golf Pants', position:50, uses_hamper:true })`); run('$("#app").hidden = false; render()');
+  await ready(); await run(`put('categories', { id:newId(), name:'Golf Pants', position:50, uses_hamper:true, subtypes:[] })`); run('$("#app").hidden = false; render()');
   for (const [name, type] of [['shoe1', 'Shoes'], ['shoe2', 'Shoes'], ['pants1', 'Pants'], ['pants2', 'Pants'], ['golf', 'Golf Pants'], ['tee', 'T-Shirts']]){
     page.type = type; page.name = name;
     page[name] = (await run(`put('items', newItem({ category_id:D.categories.find(c => c.name === type).id, color:name, created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`)).id;
@@ -518,7 +518,7 @@ test('combining types keeps every piece, its name and its history, and can carry
   assert.equal(fake.db.categories.length, 13, 'the old type is only removed once it is empty');
   fake.broken = null; await run(`mergeType(find('categories', from), find('categories', into))`);
   const golf = fake.db.items.find(i => i.id === p.golf);
-  assert.equal(golf.category_id, p.into); assert.equal(golf.description, 'golf Golf Pants'); assert.equal(run('title(find("items", golf))'), 'golf Golf Pants');
+  assert.equal(golf.category_id, p.into); assert.equal(golf.subtype, 'Golf Pants'); assert.equal(run('find("categories", into).subtypes.join()'), 'Jeans,Sweatpants,Golf Pants', 'a kind is never listed twice'); assert.equal(run('title(find("items", golf))'), 'golf Golf Pants');
   assert.equal(fake.db.items.length, n); assert.equal(fake.db.outfits[0].item_ids.join(), [p.golf, p.shoe1].join()); assert.equal(fake.db.categories.length, 12);
 });
 test('a type with pieces cannot be removed, even if they were added elsewhere', async () => {
@@ -535,6 +535,27 @@ test('turning the hamper on, or combining into a type that uses it, starts clean
 test('a combined name for a type keeps the names of its pieces', async () => {
   await wardrobe(); page.id = typeId('T-Shirts'); await run(`patch('items', tee, { description:'Bear' })`);
   await run('renameType(id, "T-Shirts & Tanks")'); assert.equal(run('title(find("items", tee))'), 'Bear T-Shirt');
+});
+test('kinds: chosen in a tab, picked up from descriptions, renamed and removed without losing a name', async () => {
+  await wardrobe(); const p = page, name = id => { p.x = id; return run('title(find("items", x))'); }; p.id = typeId('Pants');
+  await run(`patch('items', pants1, { description:'Stone Chinos' })`); await run('addKind(id, "Chinos")');
+  const kind = id => fake.db.items.find(i => i.id === id).subtype;
+  assert.equal(kind(p.pants1), 'Chinos'); assert.equal(kind(p.pants2), ''); assert.equal(name(p.pants1), 'Stone Chinos', 'never "Stone Chinos Chinos"');
+  run('ui.tab = id; ui.kind = { [id]:"Chinos" }'); assert.equal(run('ofType(id).map(i => i.id).join()'), p.pants1); assert.equal(run('newItem().subtype'), 'Chinos');
+  assert.equal(run('racks("kind", owned().filter(i => i.category_id === id), D, W, today()).map(r => r.title).join()'), 'Chinos,Pants');
+  await run(`patch('items', pants1, { description:'' })`); await run('renameKind(id, "Chinos", "Khakis")');
+  assert.equal(kind(p.pants1), 'Khakis'); assert.equal(run('kindsIn(id).join()'), 'Jeans,Sweatpants,Golf Pants,Khakis'); assert.equal(run('ofType(id).length'), 2, 'a kind that is gone no longer hides anything');
+  assert.equal(name(p.pants1), 'pants1 Khakis'); await run('removeKind(id, "Khakis")'); assert.equal(kind(p.pants1), ''); assert.equal(name(p.pants1), 'pants1 Khakis');
+});
+test('golf pants and sweatpants never fill in, but other kinds of pants do', async () => {
+  await wardrobe(); const p = page; await past('2020-01-05', [p.pants1, p.pants2], 'everyday', at(1));
+  await run(`patch('items', pants1, { subtype:'Golf Pants' })`); await run(`patch('items', pants2, { subtype:'Khakis' })`);
+  assert.equal(run('fillIn(D, "everyday").join()'), p.pants2); assert.equal(run('spotOf(pants2)'), 'pants');
+});
+test('a backup made before kinds existed still restores', async () => {
+  await ready(); await addItem(); const items = fake.db.items, cats = fake.db.categories; items.forEach(i => { delete i.subtype; }); cats.forEach(c => { delete c.subtypes; });
+  page.file = await run('makeBackup(() => {})'); await boot(); await run('restore(file, () => {})');
+  assert.equal(fake.db.items[0].subtype, ''); assert(fake.db.categories.every(c => Array.isArray(c.subtypes)));
 });
 test('types move up and down and keep their order', async () => {
   await ready(); const first = run('D.categories.map(c => c.name)');
