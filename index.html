@@ -42,11 +42,19 @@ input[type=file]{ padding:.35rem } ::file-selector-button{ font:inherit; font-we
 dl{ display:grid; grid-template-columns:max-content 1fr; gap:.3rem 1rem; margin:1rem 0 } dt{ color:var(--dim) } dd{ margin:0; overflow-wrap:anywhere }
 form .f{ margin:.8rem 0; display:grid; gap:.25rem } form .f input:not([type=radio]),form .f select{ width:100% }
 form.stack{ display:grid; grid-template-columns:minmax(0,340px) minmax(0,1fr); gap:0 2.25rem; align-items:start } form.stack .f:first-child{ grid-row:1/9 } form.stack>*{ grid-column:2 } form.stack .f:first-child{ grid-column:1 } form.stack button.main{ min-height:52px; margin-top:.6rem }
-ul.plain{ list-style:none; padding:0; margin:0 } ul.plain>li{ border-bottom:1px solid var(--line); padding:.9rem 0 } ul.plain>li.row{ margin:0; padding:.5rem 0 } ul.plain>li:last-child{ border-bottom:0 } li>strong{ font:400 1.25rem Marcellus,Georgia,serif }
+.type{ margin:0; flex-wrap:nowrap } .type>span{ flex:1; min-width:0; overflow-wrap:anywhere } .type button{ min-width:44px } .typebox{ margin:.6rem 0 .2rem; padding:.4rem .9rem; border-radius:8px; background:#fffaf0 }
+ul.plain{ list-style:none; padding:0; margin:0 } ul.plain>li{ border-bottom:1px solid var(--line); padding:.9rem 0 } ul.plain>li.row,ul.plain>li:has(.type){ margin:0; padding:.5rem 0 } ul.plain>li:last-child{ border-bottom:0 } li>strong{ font:400 1.25rem Marcellus,Georgia,serif }
 #note{ position:fixed; z-index:70; inset:auto .75rem calc(18px + env(safe-area-inset-bottom)); max-width:560px; margin:auto; background:var(--cream); color:var(--ink); border-radius:8px; padding:.5rem .75rem; display:flex; gap:.6rem; align-items:center; box-shadow:0 18px 40px #000a }
 body[data-view=closet] #note{ bottom:calc(112px + env(safe-area-inset-bottom)) } #note span{ flex:1 } #note button{ background:none; color:inherit; border-color:currentColor }
 #note .star{ display:flex; align-items:center; gap:7px } .star svg{ width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; transition:fill .25s } .star[aria-pressed=true] svg{ fill:currentColor; animation:pop .6s var(--out) } @keyframes pop{ 0%{ scale:.4; rotate:-72deg } }
 .busy{ cursor:progress } .busy #main{ opacity:.6 }
+
+/* ----- closet doors: closed behind the sign-in panel, then they swing open ----- */
+#gate{ position:relative; z-index:95 }
+#doors{ position:fixed; inset:0; z-index:90; display:flex; perspective:1700px; overflow:hidden; background:#0b0503; pointer-events:none } #doors[hidden]{ display:none }
+.door{ position:relative; flex:1; transform-origin:0 50%; background:linear-gradient(90deg,#0006,#0000 12% 86%,#0007),linear-gradient(#ffb06a26,#0000 40%),linear-gradient(#7a3f1c,#7a3f1c),url(assets/wood.jpg); background-size:auto,auto,auto,100vw 130vh; background-position:0 0,0 0,0 0,0 50%; background-blend-mode:normal,normal,soft-light,normal; box-shadow:inset 0 0 0 1px #0009 } .door+.door{ transform-origin:100% 50%; background-position:0 0,0 0,0 0,100% 50% }
+.door::before,.door::after{ content:""; position:absolute; left:11%; right:11%; border-radius:3px; background:linear-gradient(135deg,#0004,#0000 45%,#ffd9a012); box-shadow:0 0 0 1px #0008,0 0 0 9px #ffffff08,0 0 0 10px #0007,inset 5px 7px 16px #000a,inset -2px -3px 5px #ffcf9a1f } .door::before{ top:6%; height:52% } .door::after{ top:65%; bottom:6% }
+.door i{ position:absolute; z-index:1; top:50%; right:15px; width:13px; height:min(210px,26vh); translate:0 -50%; border-radius:7px; background:linear-gradient(90deg,#5b6166,#f6f8f9 32%,#b9bfc4 55%,#6b7176); box-shadow:5px 9px 12px #000a } .door+.door i{ right:auto; left:15px }
 
 /* ----- top of the page ----- */
 header{ position:fixed; z-index:20; inset:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; align-content:start; gap:8px 12px; padding:12px 28px 0; pointer-events:none } header>*{ pointer-events:auto } body:not([data-view=closet]) header{ padding-bottom:12px; background:linear-gradient(#22110a 82%,#22110a00); }
@@ -57,7 +65,7 @@ header button,#here{ border:0; border-radius:24px; font-weight:500; font-size:16
 #here{ display:flex; align-items:center; gap:6px; height:48px; min-width:0; padding:0 8px 0 12px; background:#1b120ca6 } #here select{ min-width:0; max-width:34vw; border:0; background:none; padding:0 4px; cursor:pointer } #here option{ color:var(--dark) }
 .ic{ width:26px; height:26px; flex:none; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round } #menuB .ic{ stroke-width:3 }
 .scroll{ overflow:auto; scrollbar-width:none } .scroll::-webkit-scrollbar,.track::-webkit-scrollbar{ display:none }
-.bar{ position:relative; display:flex; gap:4px; min-width:0; overscroll-behavior-x:contain } #tabs{ order:1; flex:1 1 0 } #by{ order:2; flex:none; max-width:100% } header::after{ content:""; order:0; flex-basis:100% }
+.bar{ position:relative; display:flex; gap:4px; min-width:0; overscroll-behavior-x:contain } #tabs{ order:1; flex:1 1 100% } #by{ order:2; flex:1 1 100% } header::after{ content:""; order:0; flex-basis:100% }
 .bar button{ flex:none; display:flex; align-items:center; height:48px; padding:0 11px; background:#f4ead71c; color:#f0e5d2; transition:color .3s,background .3s } .bar .sel{ background:var(--cream); color:var(--dark) }
 .word{ display:grid; grid-template-columns:0fr; opacity:0; transition:grid-template-columns .45s var(--out),opacity .3s } .word span{ overflow:hidden; white-space:nowrap } .word span::before{ content:""; display:inline-block; width:8px } .word span::after{ content:""; display:inline-block; width:5px }
 .sel .word,button:focus-visible .word{ grid-template-columns:1fr; opacity:1 }
@@ -65,7 +73,7 @@ header button,#here{ border:0; border-radius:24px; font-weight:500; font-size:16
 #menu{ position:fixed; inset:68px 28px auto auto; margin:0; min-width:230px; padding:8px; border:0; border-radius:12px; background:var(--cream); color:var(--ink); box-shadow:0 24px 50px -8px #000c } #menu button{ display:block; width:100%; min-height:48px; text-align:left; border:0; background:none; font-size:18px } #menu button:hover{ background:var(--soft) }
 
 /* ----- racks ----- */
-body[data-view=closet]{ --top:134px; overflow:hidden } body[data-view=closet] #main,body:not([data-view=closet]) :is(#tabs,#by){ display:none }
+body[data-view=closet]{ --top:188px; overflow:hidden } body[data-view=closet] #main,body:not([data-view=closet]) :is(#tabs,#by){ display:none }
 #rack{ position:fixed; inset:var(--top) 0 0; user-select:none; -webkit-user-select:none } body:not([data-view=closet]) #rack{ visibility:hidden }
 .panel{ position:absolute; inset:0; overflow:hidden auto; padding-bottom:140px } .panel.off{ visibility:hidden }
 .empty{ padding:18vh 28px 0; text-align:center; font-size:20px } .empty button{ color:var(--ink) }
@@ -123,6 +131,7 @@ body[data-view=closet]{ --top:134px; overflow:hidden } body[data-view=closet] #m
 </head>
 <body>
 <div id="wall"></div>
+<div id="doors" aria-hidden="true" hidden><div class="door"><i></i></div><div class="door"><i></i></div></div>
 <div id="gate"></div>
 <div id="app" hidden>
   <div id="base">
@@ -233,10 +242,16 @@ const changed = (before, after) => Object.fromEntries(Object.entries(after).filt
 const movedTo = (places, locationId, at) => places[places.length-1].location_id === locationId ? null : [...places, { location_id:locationId, at }];
 
 /* ----- names and racks ----- */
-const KEEPS_S = /(shoes|pants|shorts)$/i;
-const oneOf = type => type === 'Accessories' ? 'Accessory' : KEEPS_S.test(type) ? type : type.replace(/s$/, '');
+const KEEPS_S = /(shoes|pants|shorts|jeans)$/i;
+const one = type => /accessories$/i.test(type) ? type.replace(/ies$/i, 'y') : KEEPS_S.test(type) ? type : type.replace(/s$/, '');
+const parts = type => type.split(/\s+(?:&|and)\s+|\s*\/\s*/i);
+/* "Work Shirts & Suits" -> "Work Shirt or Suit" */
+const oneOf = type => parts(type).map(one).join(' or ');
+/* A description that already says what it is needs no type after it.
+   shortcut: knows only these words, so a type with another name can repeat itself after combining; add the word here. */
+const SAYS_TYPE = /\b(shirt|sleeve|hoodie|sweatshirt|pants|sweatpants|jeans|shorts|q-zip|sweater|shoes|suit|tie|accessory)$/i;
 /* "Bear Hoodie", or "Navy Hoodie" without a description. The brand is shown on its own line. */
-const shortName = (i, type) => i.description && ['Pants', 'Accessories'].includes(type) ? i.description
+const shortName = (i, type) => i.description && (/^(pants|accessories)$/i.test(type) || parts(type).length > 1 || SAYS_TYPE.test(i.description)) ? i.description
   : [i.description || i.color, oneOf(type)].filter(Boolean).join(' ');
 
 const RACK = 15;
@@ -284,17 +299,19 @@ function racks(by, items, d, w, day){
 }
 
 /* ----- the outfit bar ----- */
-const BOTTOMS = ['Pants', 'Sweatpants', 'Golf Pants', 'Golf Shorts', 'Suits'];
-/* Which filled-in type a pick replaces. */
-const replaces = type => type === 'Shoes' ? 'Shoes' : BOTTOMS.includes(type) ? 'Pants' : null;
+/* Types go by name, because they can be renamed. */
+const isShoes = type => /\b(shoes|sneakers|boots)\b/i.test(type);
+const isPants = type => /\b(pants|jeans|trousers|chinos)\b/i.test(type) && !/golf/i.test(type);
+/* What a pick replaces among the filled-in pieces. */
+const replaces = type => isShoes(type) ? 'shoes' : /(pants|jeans|trousers|chinos|shorts)\b/i.test(type) || /^suits?$/i.test(type) ? 'pants' : null;
 /* The Pants and Shoes from the newest outfit of this style, by the day worn, then by when it was logged. */
 function fillIn(d, style){
   const newer = (a, b) => a.worn_on === b.worn_on ? Date.parse(a.logged_at) > Date.parse(b.logged_at) : a.worn_on > b.worn_on;
   const last = d.outfits.filter(o => o.style === style).reduce((a, b) => a && !newer(b, a) ? a : b, null);
   if (!last) return [];
   const have = last.item_ids.map(id => d.items.find(i => i.id === id)).filter(i => i && !i.gone_at && homeOf(i) === d.settings.current_location_id);
-  return ['Pants', 'Shoes'].flatMap(name => {
-    const type = d.categories.find(c => c.name === name), i = type && have.find(x => x.category_id === type.id);
+  return [isPants, isShoes].flatMap(fits => {
+    const i = have.find(x => fits(d.categories.find(c => c.id === x.category_id).name));
     return i ? [i.id] : [];
   });
 }
@@ -359,9 +376,9 @@ const TABLES = {
   outfits:['id', 'worn_on', 'item_ids', 'logged_at', 'style'],
   fits:['id', 'name', 'item_ids']
 };
-const CATEGORIES = ['T-Shirts', 'Long Sleeves', 'Hoodies', 'Sweatshirts', 'Golf Shirts', 'Sweatpants', 'Golf Shorts', 'Golf Pants', 'Pants',
-  'Q-Zips', 'Sweaters', 'Shoes', 'Work Shirts', 'Suits', 'Ties', 'Accessories'];
-const NO_HAMPER = ['Pants', 'Shoes', 'Suits', 'Ties', 'Accessories'];
+const CATEGORIES = ['T-Shirts', 'Long Sleeves', 'Hoodies', 'Sweatshirts', 'Golf Shirts', 'Golf Shorts', 'Pants', 'Q-Zips', 'Sweaters', 'Shoes',
+  'Work Shirts & Suits', 'Ties & Accessories'];          // for a new closet; Settings can change them
+const NO_HAMPER = ['Pants', 'Shoes', 'Ties & Accessories'];
 
 let sb = null, uid = null;
 let D = null;               // the closet as last read or saved
@@ -397,6 +414,7 @@ function keep(table, row){
   const list = D[table], at = list.findIndex(r => r.id === row.id);
   at < 0 ? list.push(row) : list[at] = row;
   if (table === 'locations') list.sort((a, b) => a.name.localeCompare(b.name));
+  if (table === 'categories') list.sort((a, b) => a.position - b.position);
 }
 const forget = (table, id) => { D[table] = D[table].filter(r => r.id !== id); };
 /* Same id every time, so trying again never makes a second copy. */
@@ -609,6 +627,7 @@ function problem(e, redo, said = 'Not saved.'){
   note(`${said} ${reason(e)}`, temporary ? { text:'Try again', go:redo } : null);
 }
 function signInGate(text){
+  $('#doors').hidden = false;
   gate('Closet', text || 'Sign in to see your closet.', `<form data-form="signIn">
     <div class="f"><label for="siEmail">Email</label><input id="siEmail" type="email" autocomplete="username" required></div>
     <div class="f"><label for="siPass">Password</label><input id="siPass" type="password" autocomplete="current-password" required></div>
@@ -654,7 +673,27 @@ const hideNote = () => { $('#note').hidden = true; note.acts = []; };
 /* ================= loading ================= */
 const editing = () => view.name === 'edit';
 const unsaved = () => formTouched || draft.picks.length > 0;
-function showApp(){ $('#gate').innerHTML = ''; $('#app').hidden = false; }
+function showApp(){ $('#gate').innerHTML = ''; $('#app').hidden = false; if (!$('#doors').hidden) openDoors(); }
+/* The closet can be used right away; the doors only cover it for a moment. */
+function openDoors(){
+  const doors = $('#doors');
+  if (still.matches) { doors.hidden = true; return; }
+  if (openDoors.going) return;
+  openDoors.going = true;
+  const time = 1900, ease = 'cubic-bezier(.6,.02,.2,1)', all = [];
+  const move = (el, frames, more) => all.push(el.animate(frames, { duration:time, easing:ease, fill:'both', ...more }));
+  $$('.door').forEach((d, n) => {
+    const turn = n ? 1 : -1;            // a small push inward first, as the latch gives
+    move(d, [{ transform:'none' }, { transform:`rotateY(${turn*-1.6}deg)`, offset:.09 }, { transform:`rotateY(${turn*-112}deg)`, filter:'brightness(.55)' }], { delay:120 + n*70 });
+  });
+  move(doors, [{ backgroundColor:'#0b0503' }, { backgroundColor:'#0b050300' }], { delay:150, easing:'ease-out' });
+  setTimeout(() => {            // the draft sets the hangers swinging
+    if (view.name !== 'closet' || !panels[cur]) return;
+    panels[cur].rows.forEach((r, n) => { r.sw = n%2 ? -5 : 6; });
+    wake();
+  }, 520);
+  setTimeout(() => { doors.hidden = true; all.forEach(a => a.cancel()); openDoors.going = false; }, time + 260);
+}
 
 async function load(){
   if (loading) return;
@@ -708,7 +747,7 @@ const untouched = () => !draft.touched && !draft.picks.length && !draft.editing;
 const worn = () => [...draft.picks, ...draft.filled];
 let view = { name:'closet' };
 const ALL = 'all';
-let ui = { tab:ALL, by:'home', shown:50 };               // tab: a category id, or ALL
+let ui = { tab:ALL, by:'home', shown:50, type:null };    // tab: a category id, or ALL. type: the one open in Settings
 let draft = freshDraft();
 let form = null, formTouched = false;                    // the item being added or edited
 let backupUrl = '', backupMsg = '';
@@ -772,7 +811,18 @@ const SCREENS = {
   },
   settings(){
     const gone = D.items.filter(i => i.gone_at);
-    return `<h2>Settings</h2><h3>Homes</h3><ul class="plain">${D.locations.map(l => `<li class="row"><span style="flex:1">${esc(l.name)}</span><button data-do="renameHome" data-id="${l.id}" aria-label="Rename ${esc(l.name)}">Rename</button>
+    const all = D.categories, many = id => D.items.filter(i => i.category_id === id).length;
+    return `<h2>Settings</h2><h3>Types of clothes</h3><p class="dim">These are the icons at the top of the closet, in this order.</p>
+      <ul class="plain">${all.map((c, n) => { const count = many(c.id), name = esc(c.name), open = ui.type === c.id;
+        return `<li><div class="row type"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${icon(c.name, c.name).match(/<path[^>]*>/)[0]}</svg><span>${name} <span class="dim">${count || ''}</span></span>
+          <button data-do="typeUp" data-id="${c.id}" aria-label="Move ${name} up"${n ? '' : ' disabled'}>↑</button><button data-do="typeDown" data-id="${c.id}" aria-label="Move ${name} down"${n < all.length - 1 ? '' : ' disabled'}>↓</button>
+          <button data-do="typeOpen" data-id="${c.id}" aria-expanded="${open}" aria-label="${open ? 'Close' : 'Edit'} ${name}">${open ? 'Close' : 'Edit'}</button></div>
+          ${open ? `<div class="typebox"><div class="row"><button data-do="renameType" data-id="${c.id}">Rename</button>
+            <button data-do="hamperType" data-id="${c.id}" role="switch" aria-checked="${c.uses_hamper}">Hamper after each wear: ${c.uses_hamper ? 'On' : 'Off'}</button>
+            ${count || all.length < 2 ? '' : `<button class="bad" data-do="deleteType" data-id="${c.id}">Delete</button>`}</div>
+            ${all.length < 2 ? '' : `<div class="row"><label>Combine into <select id="into">${options(all.filter(x => x.id !== c.id))}</select></label><button data-do="mergeType" data-id="${c.id}">Combine</button></div>`}</div>` : ''}</li>`; }).join('')}</ul>
+      <button data-do="addType">Add type</button>
+      <h3>Homes</h3><ul class="plain">${D.locations.map(l => `<li class="row"><span style="flex:1">${esc(l.name)}</span><button data-do="renameHome" data-id="${l.id}" aria-label="Rename ${esc(l.name)}">Rename</button>
         ${homeUsed(l.id, D.items, D.settings) ? '' : `<button class="bad" data-do="deleteHome" data-id="${l.id}" aria-label="Delete ${esc(l.name)}">Delete</button>`}</li>`).join('')}</ul>
       <button data-do="addHome">Add home</button>
       <h3>No longer have</h3>${gone.length ? `<ul class="plain">${gone.map(i => `<li class="row"><button data-do="item" data-id="${i.id}" style="flex:1;text-align:left">${esc(title(i))}</button><button data-do="ownAgain" data-id="${i.id}">Undo</button></li>`).join('')}</ul>` : '<p class="dim">Nothing here.</p>'}
@@ -832,7 +882,7 @@ const ICONS = {
   'none':'M4 7h16M4 12h16M4 17h16'
 };
 const BY = { home:'Home', color:'Color', type:'Type', last:'Last worn', rotation:'Rotation', fit:'Fit', none:'No filter' };
-const icon = (key, name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[key] || ICONS.Everything}"/></svg><span class="word"><span>${esc(name)}</span></span>`;
+const icon = (key, name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[key] || ICONS[Object.keys(ICONS).find(k => name.toLowerCase().includes(k.toLowerCase()))] || ICONS.Everything}"/></svg><span class="word"><span>${esc(name)}</span></span>`;
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 const OUT = 'cubic-bezier(.16,1,.3,1)', HANGER = '<img class="hg" src="assets/hanger.png" alt="">';
 const daysAgo = d => Math.round((Date.parse(today()) - Date.parse(d))/864e5);
@@ -1070,12 +1120,12 @@ function drawBar(){
   panels.forEach(p => { if (p.fresh) mark(p.el); });
   worn().forEach(warm);
 }
-const typeOf = id => { const i = find('items', id); return i ? nameOf('categories', i.category_id) : ''; };
+const spotOf = id => { const i = find('items', id); return !i ? null : /\bsuit$/i.test(i.description) ? 'pants' : replaces(nameOf('categories', i.category_id)); };   // a suit can share its type with shirts
 function pick(id){
   if (draft.picks.includes(id)) return;
-  const out = replaces(typeOf(id));
+  const out = spotOf(id);
   draft.touched = true;
-  draft.filled = draft.filled.filter(f => f !== id && typeOf(f) !== out);
+  draft.filled = draft.filled.filter(f => f !== id && !(out && spotOf(f) === out));
   draft.picks.push(id);
   hideNote(); drawBar();
 }
@@ -1091,8 +1141,8 @@ function setStyle(style){
   if (style === draft.style) return;
   draft.touched = true; draft.style = style;
   if (!draft.editing){
-    const taken = draft.picks.map(id => replaces(typeOf(id)));
-    draft.filled = fillIn(D, style).filter(id => !draft.off.includes(id) && !draft.picks.includes(id) && !taken.includes(typeOf(id)));
+    const taken = draft.picks.map(spotOf);
+    draft.filled = fillIn(D, style).filter(id => !draft.off.includes(id) && !draft.picks.includes(id) && !taken.includes(spotOf(id)));
   }
   hideNote(); drawBar();
   if (!still.matches) $$('.pick.soft').forEach((e, n) => e.animate([{ transform:`translateY(80px) rotate(${n ? 9 : -9}deg)`, opacity:0 }, { transform:'none' }], { duration:520, delay:n*70, easing:OUT, fill:'backwards' }));
@@ -1410,6 +1460,35 @@ function saveHome(id, name){
   if (nameTaken(name, id)) { note('That name is already used.'); return; }
   run(() => put('locations', { id, name }));
 }
+const sameType = (name, id) => D.categories.some(c => c.id !== id && c.name.toLowerCase() === name.toLowerCase());
+async function moveType(id, by){
+  const list = [...D.categories], from = list.findIndex(c => c.id === id);
+  list.splice(from + by, 0, ...list.splice(from, 1));
+  for (const [position, c] of list.entries()) if (c.position !== position) await patch('categories', c.id, { position });
+}
+/* Old wears must not send everything to the hamper the moment a type starts using it. */
+const startClean = ids => setWashed(ids, now());
+/* Puts every piece of one type into another, then removes the empty type. The old type goes into the description, so
+   "Navy Golf Pants" keeps its name. Pieces move one by one, and trying again carries on with the ones that are left. */
+async function mergeType(from, into){
+  const left = (await fetchAll('items')).filter(i => i.category_id === from.id);
+  if (into.uses_hamper && !from.uses_hamper) await startClean(left.map(i => i.id));
+  for (const part of chunks(left, 5)) await Promise.all(part.map(i => patch('items', i.id, { category_id:into.id, description:shortName(i, from.name) })));
+  await removeType(from.id);
+}
+/* A shared name such as "Work Shirts & Suits" no longer says which one a piece is, so each piece keeps its old name first. */
+async function renameType(id, name){
+  const was = nameOf('categories', id);
+  if (parts(name).length > 1 && parts(was).length < 2) for (const part of chunks(D.items.filter(i => i.category_id === id), 5))
+    await Promise.all(part.map(i => patch('items', i.id, { description:shortName(i, was) })));
+  await patch('categories', id, { name });
+}
+async function removeType(id){
+  if (check(await sb.from('items').select('id').eq('category_id', id).limit(1)).length) throw Object.assign(new Error('A piece was just added to this type on another device. Try again.'), { status:409 });
+  await remove('categories', id);
+  if (ui.tab === id) ui.tab = ALL;
+  ui.type = null;
+}
 const setBackupMsg = text => { backupMsg = text; const p = $('#backupMsg'); if (p) p.textContent = text; };
 
 const DO = {
@@ -1465,6 +1544,26 @@ const DO = {
   },
   deleteOutfit(id){ const o = find('outfits', id); run(() => remove('outfits', id), () => { if (draft.editing && draft.editing.id === id) draft = freshDraft(); undoable('Outfit deleted.', () => put('outfits', o)); }); },
   more(){ ui.shown += 50; render(); },
+  typeOpen(id){ ui.type = ui.type === id ? null : id; render(); },
+  typeUp(id){ run(() => moveType(id, -1)); },
+  typeDown(id){ run(() => moveType(id, 1)); },
+  renameType(id){ askName('New name', nameOf('categories', id), name => sameType(name, id) ? note('That name is already used.') : run(() => renameType(id, name))); },
+  addType(){
+    const id = newId();
+    askName('Name of the type, such as Jackets', '', name => sameType(name) ? note('That name is already used.')
+      : run(() => put('categories', { id, name, position:Math.max(-1, ...D.categories.map(c => c.position)) + 1, uses_hamper:true }), () => note(`Added ${name}.`)));
+  },
+  hamperType(id){
+    const c = find('categories', id), on = !c.uses_hamper;
+    run(async () => { if (on) await startClean(D.items.filter(i => i.category_id === id).map(i => i.id)); await patch('categories', id, { uses_hamper:on }); },
+      () => note(on ? `${c.name} now go in the hamper after each wear. They start clean.` : `${c.name} stay out of the hamper.`));
+  },
+  mergeType(id){
+    const from = find('categories', id), into = find('categories', $('#into').value), n = D.items.filter(i => i.category_id === id).length;
+    if (confirm(`Combine ${from.name} into ${into.name}?\n\n${n ? `${plural(n, 'piece')} will move, and keep their names and history. ` : ''}${into.name} ${into.uses_hamper ? 'go in the hamper after each wear' : 'stay out of the hamper'}, so these will too. This can't be undone with one tap.`))
+      run(() => mergeType(from, into), () => note(`${from.name} are now in ${into.name}.`));
+  },
+  deleteType(id){ if (confirm(`Delete the type ${nameOf('categories', id)}?`)) run(() => removeType(id)); },
   addHome(){ const id = newId(); askName('Name of the home', '', name => saveHome(id, name)); },
   renameHome(id){ askName('New name', nameOf('locations', id), name => saveHome(id, name)); },
   deleteHome(id){ if (confirm(`Delete ${nameOf('locations', id)}?`)) run(() => deleteHome(id)); },

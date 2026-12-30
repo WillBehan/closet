@@ -163,6 +163,8 @@ test('names on cards', () => {
   assert.equal([name('Hoodies', 'Bear', 'Navy'), name('Hoodies', '', 'Navy'), name('T-Shirts', '', ''), name('Pants', '501 Jeans', 'Blue'), name('Pants', '', 'Blue'), name('Accessories', 'Belt', 'Brown'),
     name('Accessories', '', 'Brown'), name('Shoes', '', 'White'), name('Sweatpants', '', 'Gray'), name('Golf Shorts', '', 'Tan'), name('Ties', '', 'Red'), name('Q-Zips', '', 'Green')].join(),
     'Bear Hoodie,Navy Hoodie,T-Shirt,501 Jeans,Blue Pants,Belt,Brown Accessory,White Shoes,Gray Sweatpants,Tan Golf Shorts,Red Tie,Green Q-Zip');
+  assert.equal([name('Work Shirts & Suits', '', 'Navy'), name('Work Shirts & Suits', 'Navy Suit', 'Navy'), name('Ties & Accessories', '', 'Red'), name('Pants', 'Gray Sweatpants', 'Gray')].join(),
+    'Navy Work Shirt or Suit,Navy Suit,Red Tie or Accessory,Gray Sweatpants');
 });
 test('racks: every way of grouping holds every piece once, and copies stay with their own group', () => {
   const at2 = id => [{ location_id:id, at:at(1) }];
@@ -200,16 +202,16 @@ const settle = () => new Promise(r => setTimeout(r, 15));
 const ready = async () => { await boot(); await run(`setUp(['Home', 'Dorm'], 0)`); await run('load()'); };
 const addItem = (photo) => run(`put('items', newItem({ category_id:D.categories[0].id, color:'Blue', photo_id:${photo ? `'${photo}'` : 'null'}, created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
 
-test('setup makes 16 tabs in order, and can be run again after a failure', async () => {
+test('setup makes 12 tabs in order, and can be run again after a failure', async () => {
   await boot();
   fake.broken = (act, t) => act === 'insert' && t === 'settings';
   await assert.rejects(run(`setUp(['Home'], 0)`));
   fake.broken = null;
   await run(`setUp(['Home'], 0)`);
-  assert.equal(fake.db.categories.length, 16); assert.equal(fake.db.locations.length, 1);
+  assert.equal(fake.db.categories.length, 12); assert.equal(fake.db.locations.length, 1);
   await run('load()');
   assert.equal(run('D.categories.map(c => c.name).join()'), run('CATEGORIES.join()'));
-  assert.equal(fake.db.categories.filter(c => !c.uses_hamper).map(c => c.name).join(), 'Pants,Shoes,Suits,Ties,Accessories');
+  assert.equal(fake.db.categories.filter(c => !c.uses_hamper).map(c => c.name).join(), 'Pants,Shoes,Ties & Accessories');
 });
 test('nothing is cleared if the closet exists or cannot be read', async () => {
   await ready(); fake.log.length = 0;
@@ -398,7 +400,7 @@ test('a save during a backup says so, and the page is blocked while saving', asy
 });
 /* Two pairs of shoes, two of pants, one golf pants and one shirt. */
 const wardrobe = async () => {
-  await ready(); run('$("#app").hidden = false; render()');
+  await ready(); await run(`put('categories', { id:newId(), name:'Golf Pants', position:50, uses_hamper:true })`); run('$("#app").hidden = false; render()');
   for (const [name, type] of [['shoe1', 'Shoes'], ['shoe2', 'Shoes'], ['pants1', 'Pants'], ['pants2', 'Pants'], ['golf', 'Golf Pants'], ['tee', 'T-Shirts']]){
     page.type = type; page.name = name;
     page[name] = (await run(`put('items', newItem({ category_id:D.categories.find(c => c.name === type).id, color:name, created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`)).id;
@@ -432,6 +434,11 @@ test('picking other shoes or bottoms replaces the filled-in ones', async () => {
   run('setStyle("elevated")'); assert.equal(bar(), 'tee+shoe2+golf | ', 'a style change never doubles up or removes a pick');
   run('saveOutfit()'); await settle();
   const o = fake.db.outfits.at(-1); assert.equal(o.style, 'elevated'); assert.equal(o.item_ids.join(), [p.tee, p.shoe2, p.golf].join());
+});
+test('a suit replaces the filled-in pants, even in a type shared with work shirts', async () => {
+  await wardrobe(); const p = page; await past('2020-01-05', [p.pants1, p.shoe1], 'everyday', at(1)); run('render()');
+  await run(`patch('items', tee, { category_id:D.categories.find(c => c.name === 'Work Shirts & Suits').id, description:'Navy Suit' })`);
+  run('pick(tee)'); assert.equal(bar(), 'tee | shoe1');
 });
 test('the bar follows today until it is touched, and a piece taken off stays off', async () => {
   await wardrobe(); const p = page; await past('2020-01-05', [p.pants1, p.shoe1], 'everyday', at(1)); await past('2020-01-04', [p.pants1, p.shoe2], 'elevated', at(1));
@@ -502,6 +509,38 @@ test('a redraw waits while a card is open', async () => {
   run('wore()'); assert.equal(run('draft.picks.join()'), a.id); assert.equal(run('shown'), null); assert.equal(run('stale'), false);
   run('show(a.id)'); fake.db.items = []; await run('refresh()'); run('shut()'); assert.equal(run('shown'), null, 'closing a card whose piece is gone is fine');
 });
+const typeId = name => { page.name = name; return run('D.categories.find(c => c.name === name).id'); };
+test('combining types keeps every piece, its name and its history, and can carry on after a failure', async () => {
+  await wardrobe(); const p = page; await past('2020-01-05', [p.golf, p.shoe1], 'everyday', at(1));
+  p.from = typeId('Golf Pants'); p.into = typeId('Pants'); const n = fake.db.items.length;
+  fake.broken = (act, t) => act === 'delete' && t === 'categories';
+  await assert.rejects(run(`mergeType(find('categories', from), find('categories', into))`));
+  assert.equal(fake.db.categories.length, 13, 'the old type is only removed once it is empty');
+  fake.broken = null; await run(`mergeType(find('categories', from), find('categories', into))`);
+  const golf = fake.db.items.find(i => i.id === p.golf);
+  assert.equal(golf.category_id, p.into); assert.equal(golf.description, 'golf Golf Pants'); assert.equal(run('title(find("items", golf))'), 'golf Golf Pants');
+  assert.equal(fake.db.items.length, n); assert.equal(fake.db.outfits[0].item_ids.join(), [p.golf, p.shoe1].join()); assert.equal(fake.db.categories.length, 12);
+});
+test('a type with pieces cannot be removed, even if they were added elsewhere', async () => {
+  await wardrobe(); page.gone = typeId('Shoes');
+  await assert.rejects(run('removeType(gone)'), /just added/); assert(fake.db.categories.some(c => c.id === page.gone));
+});
+test('turning the hamper on, or combining into a type that uses it, starts clean', async () => {
+  await wardrobe(); const p = page; await past('2020-01-05', [p.pants1, p.shoe1], 'everyday', at(1));
+  p.shoes = typeId('Shoes'); run('DO.hamperType(shoes)'); await settle(); run('W = workOut(D)');
+  assert.equal(fake.db.categories.find(c => c.id === p.shoes).uses_hamper, true); assert.equal(run('W.hamper.has(shoe1)'), false);
+  p.from = typeId('Pants'); p.into = typeId('Golf Pants'); await run(`mergeType(find('categories', from), find('categories', into))`); run('W = workOut(D)');
+  assert.equal(run('W.hamper.has(pants1)'), false);
+});
+test('a combined name for a type keeps the names of its pieces', async () => {
+  await wardrobe(); page.id = typeId('T-Shirts'); await run(`patch('items', tee, { description:'Bear' })`);
+  await run('renameType(id, "T-Shirts & Tanks")'); assert.equal(run('title(find("items", tee))'), 'Bear T-Shirt');
+});
+test('types move up and down and keep their order', async () => {
+  await ready(); const first = run('D.categories.map(c => c.name)');
+  page.id = typeId('Pants'); await run('moveType(id, -1)'); const names = [...first], k = names.indexOf('Pants'); names.splice(k - 1, 2, names[k], names[k - 1]);
+  assert.equal(run('D.categories.map(c => c.name).join()'), names.join()); await run('load()'); assert.equal(run('D.categories.map(c => c.name).join()'), names.join());
+});
 test('typed text is never treated as HTML', async () => {
   await ready();
   await run(`put('items', newItem({ category_id:D.categories[0].id, color:'<img src=x onerror=alert(1)>', created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
@@ -511,6 +550,7 @@ test('typed text is never treated as HTML', async () => {
   for (const s of run('Object.keys(SCREENS)')) assert(!bad.test(run(`SCREENS['${s}']()`)), s);
   for (const s of ['#picks', '#menu', '#note']) assert(!bad.test(found[s].innerHTML), s);
   await run(`patch('items', D.items[0].id, { brand:'<b>x', description:'<b>x' })`); await run(`put('locations', { id:D.settings.current_location_id, name:'<b>x</b>' })`);
+  await run(`patch('categories', D.categories[0].id, { name:'<b>x' })`); run('ui.type = D.categories[0].id'); assert(!bad.test(run('SCREENS.settings()')), 'type names');
   await run(`put('outfits', { id:newId(), worn_on:today(), item_ids:[D.items[0].id], logged_at:now() })`); run('W = workOut(D)');
   for (const by of run('Object.keys(BY)')) assert(!bad.test(run(`ui.by = '${by}'; panelHTML(ALL) + panelHTML(D.categories[0].id)`)), by);
   assert(!bad.test(run('ui.by = "home"; backHTML(D.items[0])')));

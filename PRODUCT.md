@@ -36,7 +36,7 @@ A private closet that works out wears, the hamper and each category's rotation f
 ## Capabilities and Constraints
 
 **What it does**
-- 16 types of clothes plus Everything, hanging on racks of at most 15, never worn and least recently worn first. Racks can be grouped by home, color, type, last worn, rotation, fit, or not at all.
+- 12 types of clothes to start with, plus Everything. Settings can add, rename, reorder, combine and delete types, and choose which use the hamper. Clothes are hung on racks of at most 15, never worn and least recently worn first. Racks can be grouped by home, color, type, last worn, rotation, fit, or not at all.
 - Items with photo, type, color, brand, optional description, fit, home and gift giver, plus times worn, dates worn and past homes. A basic color is suggested from the photo.
 - An outfit bar that logs today or a past day as Everyday or Elevated and fills in the last Pants and Shoes. Saved fits, outfit history, hamper and "I did the wash", moving, duplicating, "No longer have", backup and restore.
 
@@ -51,7 +51,7 @@ A private closet that works out wears, the hamper and each category's rotation f
 **Words the app uses**
 - **Type:** a kind of clothing, such as Hoodies. The code and database call it a category.
 - **Rotation:** wearing every piece of a type at a home once before repeating.
-- **Hamper:** worn since its last wash. Pants, shoes, suits, ties and accessories never enter it. Golf Pants and Sweatpants do.
+- **Hamper:** worn since its last wash. Pants, shoes, ties and accessories start out of it. Settings can change that for each type.
 - **Fit:** a saved outfit. The same word also labels an item's cut (loose, standard, tight).
 - **Home:** a place where clothes are kept.
 
