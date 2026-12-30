@@ -1,5 +1,6 @@
 -- Closet database. Paste into the Supabase SQL editor and run it.
--- Safe to run again: it never deletes or changes saved data.
+-- Safe to run again: it never deletes anything. The only saved rows it changes are the clothing
+-- types after Golf Pants, which move down one place, once, to make room for Pants.
 -- Also turn off new sign-ups and anonymous sign-ins in the Authentication settings.
 
 -- Keys are (user_id, id), so a backup can be restored into another account.
@@ -62,6 +63,25 @@ create table if not exists public.settings (
   user_id             uuid primary key default auth.uid() references auth.users (id) on delete restrict,
   current_location_id uuid not null
 );
+
+-- Added with the closet design. A blank style means the outfit was not saved from the outfit bar.
+alter table public.items   add column if not exists description text not null default '';
+alter table public.outfits add column if not exists style text check (style in ('everyday', 'elevated'));
+
+-- Adds the Pants type to closets made before it existed, right after Golf Pants.
+do $$
+declare golf record;
+begin
+  for golf in
+    select g.user_id, g.position as place from public.categories g
+    where g.name = 'Golf Pants'
+      and not exists (select 1 from public.categories p where p.user_id = g.user_id and p.name = 'Pants')
+  loop
+    update public.categories c set position = c.position + 1 where c.user_id = golf.user_id and c.position > golf.place;
+    insert into public.categories (user_id, id, name, position, uses_hamper)
+    values (golf.user_id, gen_random_uuid(), 'Pants', golf.place + 1, false);
+  end loop;
+end $$;
 
 -- Signed-out visitors get nothing. Each account reaches only its own rows.
 do $$

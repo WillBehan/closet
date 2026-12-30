@@ -20,6 +20,7 @@ function fakeSupabase(uid){
       if (act === 'insert' || act === 'upsert'){
         out = [];
         for (const r of [rows].flat()){
+          if (t === 'items' && 'description' in r && r.description == null) return { data:null, error:{ message:'description is missing', code:'23502' }, status:400 };
           const same = db[t].find(x => x[key] === r[key]);
           if ((same && act === 'insert') || (['categories', 'locations'].includes(t) && db[t].some(x => x !== same && x.name === r.name)))
             return { data:null, error:{ message:'taken', code:'23505' }, status:409 };
@@ -56,15 +57,17 @@ function fakeSupabase(uid){
 /* end of fake */
 
 // Just enough of a browser to load the page's code.
-const el = () => ({ innerHTML:'', value:'', hidden:false, dataset:{}, style:{}, classList:{ add(){}, remove(){} }, querySelector:() => null, focus(){}, scrollIntoView(){} });
+const el = () => ({ innerHTML:'', value:'', hidden:false, dataset:{}, style:{}, classList:{ add(){}, remove(){}, toggle(){}, contains:() => false }, querySelector:() => null, querySelectorAll:() => [],
+  addEventListener(){}, getAnimations:() => [], getBoundingClientRect:() => ({}), focus(){}, scrollIntoView(){}, scrollTo(){} });
 const found = {}, listen = { addEventListener(){} };
 const errors = [];       // what the page wrote to the browser's error log
-const page = vm.createContext({ console:{ ...console, error:e => errors.push(e) }, URL, Blob, AbortSignal, FormData, crypto, setTimeout, scrollTo(){}, navigator:{ onLine:true },
-  document:{ ...listen, querySelector:s => found[s] = found[s] || el(), createElement:el, body:el() } });
+const page = vm.createContext({ console:{ ...console, error:e => errors.push(e) }, URL, Blob, AbortSignal, FormData, crypto, setTimeout, scrollTo(){}, navigator:{ onLine:true }, innerWidth:390, innerHeight:844,
+  matchMedia:() => ({ matches:true }), requestAnimationFrame(){},          // reduced motion, so nothing waits for an animation
+  document:{ ...listen, querySelector:s => found[s] = found[s] || el(), querySelectorAll:() => [], createElement:el, body:el() } });
 page.window = Object.assign(page, listen);
 vm.runInContext(code, page);
 const run = src => vm.runInContext(src, page);
-const { wornThisRound, workOut, movedTo, changed, wornAfter, groups, bySort } = run('({ wornThisRound, workOut, movedTo, changed, wornAfter, groups, bySort })');
+const { wornThisRound, workOut, movedTo, changed, groups, bySort, rackSizes, racks, colorRack, ageRack, shortName, pixelColor } = run('({ wornThisRound, workOut, movedTo, changed, groups, bySort, rackSizes, racks, colorRack, ageRack, shortName, pixelColor })');
 
 const at = (day, time = '12:00') => new Date(`2030-01-${String(day).padStart(2, '0')}T${time}:00`).toISOString();
 const day = n => `2030-01-${String(n).padStart(2, '0')}`;
@@ -135,6 +138,56 @@ test('sorting, groups, moves and saves', () => {
   assert.equal(JSON.stringify(changed({ color:'red', brand:'', fit:null }, { color:'blue', brand:'', fit:null })), '{"color":"blue"}');
 });
 
+test('racks: never more than 15, and the last two are even', () => {
+  assert.equal([20, 69, 64, 15, 16, 1].map(n => rackSizes(n).join('+')).join(), '10+10,15+15+15+12+12,15+15+15+10+9,15,8+8,1');
+  assert.equal(rackSizes(0).length, 0);
+  for (let n = 1; n <= 500; n++){
+    const s = rackSizes(n), [a, b] = s.slice(-2);
+    assert(s.reduce((x, y) => x + y) === n && Math.max(...s) <= 15 && Math.min(...s) > 0 && (s.length < 2 || a - b === 0 || a - b === 1) && s.slice(0, -2).every(x => x === 15), String(n));
+  }
+});
+test('racks: color words', () => {
+  const words = { 'Red':'red burgundy maroon', 'Orange':'orange rust coral', 'Yellow':'yellow gold mustard', 'Green':'green olive sage mint forest', 'Blue':'blue navy teal denim',
+    'Pink and purple':'pink purple lilac plum', 'Brown':'brown khaki tan beige camel', 'White':'white cream ivory', 'Black and gray':'black gray grey charcoal silver' };
+  for (const [rack, list] of Object.entries(words)) for (const w of list.split(' ')) assert.equal(colorRack(w), rack, w);
+  for (const [text, rack] of [['Blue and white', 'Blue'], ['NAVY/Red', 'Blue'], ['Dark green', 'Green'], ['Multicolored', 'Other'], ['', 'Other']]) assert.equal(colorRack(text), rack, text);
+  for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) assert.notEqual(colorRack(pixelColor(r, g, b)), 'Other', pixelColor(r, g, b));
+});
+test('racks: last worn, across a clock change', () => {
+  const back = n => new Date(Date.UTC(2030, 2, 20 - n)).toISOString().slice(0, 10);
+  assert.equal([0, 13, 14, 28, 29].map(n => ageRack(back(n), '2030-03-20')).join(), 'Last 2 weeks,Last 2 weeks,2 to 4 weeks ago,2 to 4 weeks ago,More than 4 weeks ago');
+  assert.equal(ageRack(undefined, '2030-03-20'), 'Never worn');
+});
+test('names on cards', () => {
+  const name = (type, description, color) => shortName({ description, color }, type);
+  assert.equal([name('Hoodies', 'Bear', 'Navy'), name('Hoodies', '', 'Navy'), name('T-Shirts', '', ''), name('Pants', '501 Jeans', 'Blue'), name('Pants', '', 'Blue'), name('Accessories', 'Belt', 'Brown'),
+    name('Accessories', '', 'Brown'), name('Shoes', '', 'White'), name('Sweatpants', '', 'Gray'), name('Golf Shorts', '', 'Tan'), name('Ties', '', 'Red'), name('Q-Zips', '', 'Green')].join(),
+    'Bear Hoodie,Navy Hoodie,T-Shirt,501 Jeans,Blue Pants,Belt,Brown Accessory,White Shoes,Gray Sweatpants,Tan Golf Shorts,Red Tie,Green Q-Zip');
+});
+test('racks: every way of grouping holds every piece once, and copies stay with their own group', () => {
+  const at2 = id => [{ location_id:id, at:at(1) }];
+  const items = [item('a', 1, { color:'Navy', fit:'loose' }), item('b', 2, { color:'Red', group_id:'a', places:at2('home') }), item('c', 3, { color:'Red', group_id:'a', places:at2('dorm') }),
+    item('d', 4, { color:'', category_id:'shoe', places:at2('dorm') }), item('e', 5, { color:'Navy', group_id:'a' })];
+  const d = { items, outfits:[wore(5, ['a']), wore(6, ['c'])], categories:[{ id:'tee', name:'T-Shirts', uses_hamper:true }, { id:'shoe', name:'Shoes', uses_hamper:false }],
+    locations:[{ id:'dorm', name:'Dorm' }, { id:'home', name:'Home' }], settings:{ current_location_id:'home' } };
+  const w = workOut(d), order = [...items].sort(bySort(w.dates));
+  const show = by => racks(by, order, d, w, day(20)).map(r => `${r.title}=${r.cards.map(c => c.map(i => i.id).join('+')).join(' ')}`).join(' | ');
+  assert.equal(show('home'), 'Home=b+e+a | Dorm=d c');
+  assert.equal(show('color'), 'Red=b+c | Blue=e+a | Other=d');
+  assert.equal(show('type'), 'T-Shirts=b+e+a+c | Shoes=d');
+  assert.equal(show('last'), 'Never worn=b+e d | 2 to 4 weeks ago=a+c');
+  assert.equal(show('rotation'), 'Home: not worn yet this rotation=b+e | Home: worn this rotation=a | Dorm: not worn yet this rotation=d c');
+  assert.equal(show('fit'), 'Loose=a | Not set=b+e+c d');
+  assert.equal(show('none'), 'Everything=b+e+a+c d');
+  const many = racks('none', Array.from({ length:64 }, (_, n) => item('m' + n)), d, w, day(20));
+  assert.equal(many.map(r => `${r.from}-${r.to}/${r.of}`).join(), '1-15/64,16-30/64,31-45/64,46-55/64,56-64/64');
+});
+test('ids still work without randomUUID, as on a phone over home Wi-Fi', () => {
+  const real = page.crypto; page.crypto = { getRandomValues:a => real.getRandomValues(a) };
+  const ids = Array.from({ length:200 }, () => run('newId()')); page.crypto = real;
+  assert(ids.every(i => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(i))); assert.equal(new Set(ids).size, 200);
+});
+
 /* From here on, the page's own saving code runs against the stand-in. */
 const UID = '00000000-0000-4000-8000-000000000001';
 let fake;
@@ -145,18 +198,18 @@ const boot = async (other = UID) => {
 };
 const settle = () => new Promise(r => setTimeout(r, 15));
 const ready = async () => { await boot(); await run(`setUp(['Home', 'Dorm'], 0)`); await run('load()'); };
-const addItem = (photo) => run(`put('items', newItem({ color:'Blue', photo_id:${photo ? `'${photo}'` : 'null'}, created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
+const addItem = (photo) => run(`put('items', newItem({ category_id:D.categories[0].id, color:'Blue', photo_id:${photo ? `'${photo}'` : 'null'}, created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
 
-test('setup makes 15 tabs in order, and can be run again after a failure', async () => {
+test('setup makes 16 tabs in order, and can be run again after a failure', async () => {
   await boot();
   fake.broken = (act, t) => act === 'insert' && t === 'settings';
   await assert.rejects(run(`setUp(['Home'], 0)`));
   fake.broken = null;
   await run(`setUp(['Home'], 0)`);
-  assert.equal(fake.db.categories.length, 15); assert.equal(fake.db.locations.length, 1);
+  assert.equal(fake.db.categories.length, 16); assert.equal(fake.db.locations.length, 1);
   await run('load()');
   assert.equal(run('D.categories.map(c => c.name).join()'), run('CATEGORIES.join()'));
-  assert.equal(fake.db.categories.filter(c => !c.uses_hamper).map(c => c.name).join(), 'Shoes,Suits,Ties,Accessories');
+  assert.equal(fake.db.categories.filter(c => !c.uses_hamper).map(c => c.name).join(), 'Pants,Shoes,Suits,Ties,Accessories');
 });
 test('nothing is cleared if the closet exists or cannot be read', async () => {
   await ready(); fake.log.length = 0;
@@ -193,6 +246,19 @@ test('backup and restore into another account, even after an interruption', asyn
     await assert.rejects(run('restore(bad, () => {})'), /Nothing was changed/);
     assert.equal(fake.log.length, 0);
   }
+});
+test('a backup from before the new design restores with an empty description and a blank style', async () => {
+  await ready(); await addItem();
+  await run(`patch('items', D.items[0].id, { description:'Bear' })`);
+  await run(`put('outfits', { id:newId(), worn_on:today(), item_ids:[D.items[0].id], logged_at:now(), style:'elevated' })`);
+  const text = await (await run('makeBackup(() => {})')).text(), h = JSON.parse(text.slice(text.indexOf('\n') + 1));
+  assert.equal(h.tables.items[0].description, 'Bear'); assert.equal(h.tables.outfits[0].style, 'elevated');
+  const pack = () => { const s = JSON.stringify(h); return new Blob([`closet-backup 1 ${Buffer.byteLength(s)}\n`, s]); };
+  page.file = pack(); await boot(); await run('restore(file, () => {})');
+  assert.equal(fake.db.items[0].description, 'Bear'); assert.equal(fake.db.outfits[0].style, 'elevated');
+  delete h.tables.items[0].description; delete h.tables.outfits[0].style;
+  page.file = pack(); await boot(); await run('restore(file, () => {})');
+  assert.equal(fake.db.items[0].description, ''); assert.equal(fake.db.outfits[0].style ?? null, null);
 });
 test('backup: missing photos ask first, all missing or a lost connection makes no file', async () => {
   await ready();
@@ -301,13 +367,14 @@ test('saving an item: a retry keeps one copy and its photo, and a shared photo s
   await ready();
   page.FormData = function(form){ return Object.entries(form); };
   const home = run('D.settings.current_location_id'), tee = run('D.categories[0].id'), p1 = '00000000-0000-4000-8000-0000000000a1', p2 = '00000000-0000-4000-8000-0000000000a2';
-  page.typed = { category_id:tee, location:home, color:' Blue ', brand:'', fit:'', gift_from:'' };
+  page.typed = { category_id:tee, location:home, color:' Blue ', brand:'', description:' Bear ', fit:'', gift_from:'' };
   const photo = id => `{ id:'${id}', large:new Blob(['big']), little:new Blob(['little']) }`;
   run(`form = { item:newItem(), at:now(), uploaded:null, photo:${photo(p1)} }`);
   fake.broken = (act, t) => t === 'items';
   await assert.rejects(run('saveItem(typed)'));
   fake.broken = null; await run('saveItem(typed)');
-  assert.equal(fake.db.items.length, 1); assert.equal(fake.db.items[0].color, 'Blue');
+  assert.equal(fake.db.items.length, 1); assert.equal(fake.db.items[0].color, 'Blue'); assert.equal(fake.db.items[0].description, 'Bear');
+  run('view = { name:"item", id:D.items[0].id }; DO.duplicate()'); assert.equal(run('form.item.description'), 'Bear', 'a copy keeps it'); run('view = { name:"closet" }');
   assert(fake.photos.has(`${UID}/${p1}.jpg`) && fake.photos.has(`${UID}/${p1}-small.jpg`));
   await addItem(p1);
   for (const n of [0, 1]){
@@ -355,12 +422,33 @@ test('a photo fills in the color, but never over what was typed', async () => {
   box.value = 'Teal'; await pick('Green'); assert.equal(box.value, 'Teal');
   run('guessColor = guess'); assert.equal(await run('guessColor(new Blob([]))'), '', 'a failure is only an empty suggestion');
 });
+test('the closet shows every piece once, copies as one card, and a type with nothing in it', async () => {
+  await ready(); const a = await addItem(); await addItem();
+  await run(`put('items', { ...D.items[0], id:newId(), created_at:now() })`); run('W = workOut(D); ui.by = "home"');
+  const html = run('panelHTML(ALL)');
+  assert.equal(html.match(/class="card/g).length, 2); assert(/2 pieces/.test(html)); assert(html.includes(a.id));
+  assert.equal(run('ui.by = "type"; rowsBy(D.categories[0].id)'), 'color', 'rows by type only make sense for Everything');
+  assert(/No Hoodies here yet/.test(run(`panelHTML(D.categories.find(c => c.name === 'Hoodies').id)`)));
+  run('ui.by = "home"; ui.tab = ALL'); assert.equal(run('newItem().category_id'), '', 'adding from Everything asks for a type');
+  run('form = { item:newItem() }'); assert(/Choose a type/.test(run('SCREENS.edit()')));
+});
+test('a redraw waits while a card is open', async () => {
+  await ready(); const a = await addItem(); page.a = a; run('$("#app").hidden = false; render(); show(a.id)');
+  fake.db.items[0].color = 'Red'; await run('refresh()'); assert.equal(run('stale'), true);
+  run('wore()'); assert.equal(run('draft.picks.join()'), a.id); assert.equal(run('shown'), null); assert.equal(run('stale'), false);
+  run('show(a.id)'); fake.db.items = []; await run('refresh()'); run('shut()'); assert.equal(run('shown'), null, 'closing a card whose piece is gone is fine');
+});
 test('typed text is never treated as HTML', async () => {
   await ready();
-  await run(`put('items', newItem({ color:'<img src=x onerror=alert(1)>', created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
+  await run(`put('items', newItem({ category_id:D.categories[0].id, color:'<img src=x onerror=alert(1)>', created_at:now(), places:[{ location_id:D.settings.current_location_id, at:now() }] }))`);
   await run(`put('fits', { id:newId(), name:'<b>x</b>', item_ids:[D.items[0].id] })`);
   run('draft.picks = [D.items[0].id]; $("#app").hidden = false; render(); view.id = D.items[0].id; form = { item:D.items[0] }');
-  for (const s of run('Object.keys(SCREENS)')) assert(!/<img src=x|<b>x/.test(run(`SCREENS['${s}']()`)), s);
+  const bad = /<img src=x|<b>x/;
+  for (const s of run('Object.keys(SCREENS)')) assert(!bad.test(run(`SCREENS['${s}']()`)), s);
+  await run(`patch('items', D.items[0].id, { brand:'<b>x', description:'<b>x' })`); await run(`put('locations', { id:D.settings.current_location_id, name:'<b>x</b>' })`);
+  await run(`put('outfits', { id:newId(), worn_on:today(), item_ids:[D.items[0].id], logged_at:now() })`); run('W = workOut(D)');
+  for (const by of run('Object.keys(BY)')) assert(!bad.test(run(`ui.by = '${by}'; panelHTML(ALL) + panelHTML(D.categories[0].id)`)), by);
+  assert(!bad.test(run('ui.by = "home"; backHTML(D.items[0])')));
 });
 test('more than 1,000 outfits all load', async () => {
   await ready();
