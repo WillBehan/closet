@@ -25,25 +25,31 @@ button:disabled{ opacity:.5; cursor:default }
 :focus-visible{ outline:3px solid var(--silver); outline-offset:3px } :is(#main,.gate,#menu,#copies) :focus-visible{ outline-color:var(--act) }
 input,select{ background:#fffaf0; border:1px solid var(--line); border-radius:8px; padding:.5rem .6rem; max-width:100% }
 input[type=checkbox],input[type=radio]{ min-height:0; width:20px; height:20px; accent-color:var(--act) }
-#main,.gate{ color:var(--ink); background:var(--bg); max-width:1000px; margin:var(--top) auto 7rem; padding:1rem 1.25rem 1.5rem; border-radius:6px; box-shadow:0 24px 50px -12px #000b }
-.gate{ max-width:460px; margin-top:12vh }
+#main,.gate{ color:var(--ink); background:var(--bg); max-width:1000px; margin:var(--top) auto 7rem; padding:1.5rem 1.75rem 2rem; border-radius:6px; box-shadow:0 24px 50px -12px #000b }
+.gate{ max-width:460px; margin-top:12vh } .gate form button.main{ width:100%; margin-top:.4rem }
+#main>h2:first-child{ font-size:1.9rem; margin-top:0 } .quiet{ background:none; border-color:#0000; padding-inline:0; color:var(--dim) }
 .row{ display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin:.5rem 0 }
 .row label{ display:flex; gap:.4rem; align-items:center }
 .pic{ aspect-ratio:1; width:100%; display:grid; place-items:center; background:var(--soft); overflow:hidden; text-align:center; padding:.3rem; overflow-wrap:anywhere }
 .pic:has(img){ padding:0 }
 .pic img{ width:100%; height:100%; object-fit:cover; display:block }
+input[type=file]{ padding:.35rem } ::file-selector-button{ font:inherit; font-weight:600; min-height:40px; margin-right:.7rem; padding:0 .9rem; border:0; border-radius:6px; background:var(--act); color:var(--on); cursor:pointer }
+.split{ display:grid; grid-template-columns:minmax(0,380px) minmax(0,1fr); gap:0 2.25rem; align-items:start } .split h2{ font-size:1.9rem; line-height:1.15; margin:.25rem 0 .4rem }
+.shown{ max-width:380px; margin:0 auto } .shown .print{ --w:380px; padding:10px; box-shadow:0 1px 2px #3b241540,0 18px 26px -14px #3b2415a0 } .shown .print .pic{ font-size:26px; font-family:Marcellus,Georgia,serif }
+.hangers{ position:relative; margin:.75rem 0; padding-top:1px } .hangers .rail{ position:absolute; left:0; right:0; height:7px; border-radius:4px; background:var(--steel); box-shadow:0 5px 5px -1px #3b241555 } .hangers ol{ position:relative; display:flex; gap:14px; margin:0; padding:0 14px 12px; list-style:none } .hangers li{ flex:none; width:104px }
+.thumbs{ display:flex; flex-wrap:wrap; gap:6px; margin:.5rem 0 } .thumbs .pic{ width:52px; height:62px; aspect-ratio:auto; border-radius:3px; font-size:10px; line-height:1.1; border:1px solid var(--line) }
 .big{ max-width:420px } .big .pic{ border-radius:8px } .big img{ object-fit:contain }
 dl{ display:grid; grid-template-columns:max-content 1fr; gap:.3rem 1rem; margin:1rem 0 } dt{ color:var(--dim) } dd{ margin:0; overflow-wrap:anywhere }
 form .f{ margin:.8rem 0; display:grid; gap:.25rem } form .f input:not([type=radio]),form .f select{ width:100% }
-form.stack{ max-width:460px }
-ul.plain{ list-style:none; padding:0; margin:0 } ul.plain>li{ border-bottom:1px solid var(--line); padding:.6rem 0 }
+form.stack{ display:grid; grid-template-columns:minmax(0,340px) minmax(0,1fr); gap:0 2.25rem; align-items:start } form.stack .f:first-child{ grid-row:1/9 } form.stack>*{ grid-column:2 } form.stack .f:first-child{ grid-column:1 } form.stack button.main{ min-height:52px; margin-top:.6rem }
+ul.plain{ list-style:none; padding:0; margin:0 } ul.plain>li{ border-bottom:1px solid var(--line); padding:.9rem 0 } ul.plain>li.row{ margin:0; padding:.5rem 0 } ul.plain>li:last-child{ border-bottom:0 } li>strong{ font:400 1.25rem Marcellus,Georgia,serif }
 #note{ position:fixed; z-index:70; inset:auto .75rem calc(18px + env(safe-area-inset-bottom)); max-width:560px; margin:auto; background:var(--cream); color:var(--ink); border-radius:8px; padding:.5rem .75rem; display:flex; gap:.6rem; align-items:center; box-shadow:0 18px 40px #000a }
 body[data-view=closet] #note{ bottom:calc(112px + env(safe-area-inset-bottom)) } #note span{ flex:1 } #note button{ background:none; color:inherit; border-color:currentColor }
 #note .star{ display:flex; align-items:center; gap:7px } .star svg{ width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; transition:fill .25s } .star[aria-pressed=true] svg{ fill:currentColor; animation:pop .6s var(--out) } @keyframes pop{ 0%{ scale:.4; rotate:-72deg } }
 .busy{ cursor:progress } .busy #main{ opacity:.6 }
 
 /* ----- top of the page ----- */
-header{ position:fixed; z-index:20; inset:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; align-content:start; gap:8px 12px; padding:12px 28px 0; pointer-events:none } header>*{ pointer-events:auto }
+header{ position:fixed; z-index:20; inset:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; align-content:start; gap:8px 12px; padding:12px 28px 0; pointer-events:none } header>*{ pointer-events:auto } body:not([data-view=closet]) header{ padding-bottom:12px; background:linear-gradient(#22110a 82%,#22110a00); }
 header h1{ flex:1 } header h1 button{ font:inherit; font-size:inherit; min-height:44px; padding:0; border:0; background:none } body:not([data-view=closet]) h1 button::before{ content:"‹ " }
 header button,#here{ border:0; border-radius:24px; font-weight:500; font-size:16px }
 .round{ position:relative; width:48px; height:48px; padding:0; display:grid; place-items:center; background:var(--cream); color:var(--dark) } #menuB{ background:#f4ead726; color:var(--cream) }
@@ -99,14 +105,16 @@ body[data-view=closet]{ --top:134px; overflow:hidden } body[data-view=closet] #m
 .cloth .pic{ position:absolute; inset:0; height:100%; aspect-ratio:auto; background:none } .cloth img{ transform:scale(2.4); transform-origin:50% 56% } .cloth::after{ content:""; position:absolute; inset:0; background:linear-gradient(100deg,#0003,#0000 22%,#fff2 38%,#0000 55%,#0003 80%,#0000) }
 .sewn{ position:absolute; z-index:2; left:50%; top:20%; translate:-50% -50%; width:max-content; min-width:56%; max-width:90%; padding:13px 34px 15px; text-align:center; color:var(--cream); font-size:clamp(23px,5vmin,34px); line-height:1.1; overflow-wrap:anywhere; background:repeating-linear-gradient(0deg,#fff1 0 1px,#0000 1px 3px),repeating-linear-gradient(90deg,#0003 0 1px,#0000 1px 3px),#2c1a0f; box-shadow:0 3px 7px #0007; border-radius:2px } .sewn::before,.sewn::after{ content:""; position:absolute; top:7px; bottom:7px; border-left:2px dashed #e9dcc4 } .sewn::before{ left:11px } .sewn::after{ right:11px } .sewn small{ display:block; font-size:18px; margin-top:3px; color:#e6d6bd }
 .wears{ position:relative; margin:16px 0 0; padding:0 26px } .wears p{ font-size:19px; margin:0 0 10px } .wears .rail{ position:absolute; left:0; right:0; height:8px; background:var(--steel); box-shadow:0 5px 5px -1px #3b241555 }
-.wears ol{ position:relative; list-style:none; margin:0; padding:0; display:flex; justify-content:space-around; gap:10px } .wears li{ flex:0 1 112px; min-width:0; text-align:center; font-size:16px } .hung{ display:block; transform-origin:52% 0 } .wears .hg{ filter:drop-shadow(1px 4px 2px #3b241566) } .wears .pr{ display:block; margin:-3px 0 5px; padding:4px; background:#fffaf0; border-radius:2px; box-shadow:0 6px 9px -3px #3b241580; font-size:12px; line-height:1.15 }
+.wears ol{ position:relative; list-style:none; margin:0; padding:0; display:flex; justify-content:space-around; gap:10px } .wears li{ flex:0 1 112px; min-width:0; text-align:center; font-size:16px } .hung{ display:block; transform-origin:52% 0 } :is(.wears,.hangers,.shown) .hg{ filter:drop-shadow(1px 4px 2px #3b241566) } .pr{ display:block; margin:-3px 0 5px; padding:4px; background:#fffaf0; border-radius:2px; box-shadow:0 6px 9px -3px #3b241580; font-size:12px; line-height:1.15 }
 #big.back .hung{ animation:hang 1.5s ease-in-out both } @keyframes hang{ 0%,25%{ rotate:16deg } 45%{ rotate:-10deg } 63%{ rotate:6deg } 80%{ rotate:-3deg } 100%{ rotate:0deg } }
 .foot{ margin:auto 26px 14px; line-height:1.35 } .foot p{ margin:0 0 6px } .foot button{ width:100% }
 #acts{ visibility:hidden; position:fixed; z-index:52; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); translate:-50% 0; display:flex; gap:10px; opacity:0; transform:translateY(30px); transition:.45s var(--out) } #acts.on{ visibility:visible; opacity:1; transform:none }
 #acts button{ height:54px; padding:0 22px; border:0; border-radius:6px; background:var(--dark); box-shadow:0 0 0 1px #d5d9dc66; font-weight:500; font-size:18px; white-space:nowrap } #acts button:first-child{ background:var(--cream); color:var(--dark) }
 #copies{ width:min(440px,calc(100vw - 32px)); max-height:80vh; padding:18px; border:0; border-radius:12px; background:var(--cream); color:var(--ink); box-shadow:0 40px 80px #000c } #copies::backdrop{ background:#0c0704b8 } #copies h2{ margin:0 0 10px } #copies button{ display:block; width:100%; margin-top:8px; text-align:left } #copies small{ display:block; color:var(--dim) }
 
-@media(max-width:900px){ body[data-view=closet]{ --top:164px } header{ gap:6px 8px; padding:8px 14px 0 } h1{ font-size:27px } .bar{ gap:5px; max-width:100% } #tabs{ flex-basis:100% } #here,.round,.bar button{ height:44px } .round{ width:44px } .bar button{ padding:0 9px } #menu{ inset:58px 14px auto auto } #main{ margin-inline:10px } }
+@media(max-width:900px){ body[data-view=closet]{ --top:164px } header{ gap:6px 8px; padding:8px 14px 0 } h1{ font-size:27px } .bar{ gap:5px; max-width:100% } #tabs{ flex-basis:100% } #here,.round,.bar button{ height:44px } .round{ width:44px } .bar button{ padding:0 9px } #menu{ inset:58px 14px auto auto } #main{ margin-inline:10px; padding:1.1rem 1.1rem 1.6rem } .gate{ margin:8vh 10px 2rem } }
+@media(min-width:481px) and (max-width:900px){ .gate{ margin-inline:auto } }
+@media(max-width:760px){ .split,form.stack{ grid-template-columns:minmax(0,1fr) } form.stack>*,form.stack .f:first-child{ grid-column:1; grid-row:auto } .shown,form.stack .big{ max-width:280px; margin-inline:auto; width:100% } .hangers ol{ gap:8px; padding-inline:6px } .hangers li{ flex:0 1 84px; min-width:62px } .shown{ margin-bottom:1.25rem } }
 @media(max-width:700px){ .rk{ --w:138px } .shelf{ padding:0 14px } .panel:first-child .shelf{ padding-left:calc(60vw + 14px) } .rod{ top:66px; height:13px } .track{ gap:14px; padding:28px 14px 26px } .print{ padding:5px 5px 8px } .print b{ font-size:16px; margin:7px 3px 0 } .print small{ margin:3px 3px 0 } .print .pic{ font-size:16px } .tag{ top:9px; left:9px } .tag+.tag{ top:34px }
   #tray{ gap:9px; padding:8px 8px 8px 12px; bottom:calc(10px + env(safe-area-inset-bottom)) } #tray .seg button{ width:70px } #picks{ gap:5px; min-width:0 } .pick{ width:42px; height:54px } #save{ padding:0 12px; font-size:16px } #save i{ display:none } #cancelB{ padding:0 6px; font-size:15px }
   #acts{ gap:7px } #acts button{ padding:0 14px; font-size:16px } .wears .rail{ height:6px } .wears{ margin-top:12px; padding:0 14px } .wears p{ font-size:18px } .foot{ margin:auto 16px 12px; font-size:16px } .sewn{ padding:10px 28px 12px } .fr h2{ font-size:24px } }
@@ -723,25 +731,25 @@ const SCREENS = {
     const i = find('items', view.id);
     if (!i) return `${back}<p>This item was deleted.</p>`;
     const dates = W.dates.get(i.id), past = i.places.slice(0, -1).reverse();
-    return `${back}<div class="big">${picture(i, i.photo_id && (link(big(i.photo_id)) ? big(i.photo_id) : small(i.photo_id)))}</div>
+    return `${back}<div class="split"><div class="shown">${HANGER}<div class="print">${picture(i, large(i))}</div></div><div>
       <h2>${esc(title(i))}</h2>
       <p>${[i.gone_at && 'No longer owned', W.hamper.has(i.id) && 'In the hamper', !i.gone_at && (W.worn.has(i.id) ? 'Worn this rotation' : 'Not worn this rotation')].filter(Boolean).join(' · ')}</p>
-      <dl><dt>Category</dt><dd>${esc(nameOf('categories', i.category_id))}</dd><dt>Color</dt><dd>${esc(i.color || '–')}</dd><dt>Brand</dt><dd>${esc(i.brand || '–')}</dd>${i.description ? `<dt>Description</dt><dd>${esc(i.description)}</dd>` : ''}
-      <dt>Fit</dt><dd>${esc(i.fit || '–')}</dd><dt>Home</dt><dd>${esc(nameOf('locations', homeOf(i)))}</dd>${i.gift_from ? `<dt>Gift from</dt><dd>${esc(i.gift_from)}</dd>` : ''}
+      <dl><dt>Type</dt><dd>${esc(nameOf('categories', i.category_id))}</dd><dt>Color</dt><dd>${esc(i.color || '–')}</dd><dt>Brand</dt><dd>${esc(i.brand || '–')}</dd>${i.description ? `<dt>Description</dt><dd>${esc(i.description)}</dd>` : ''}
+      <dt>Fit</dt><dd>${FITS[i.fit] || '–'}</dd><dt>Home</dt><dd>${esc(nameOf('locations', homeOf(i)))}</dd>${i.gift_from ? `<dt>Gift from</dt><dd>${esc(i.gift_from)}</dd>` : ''}
       <dt>Times worn</dt><dd>${dates.length}</dd></dl>
       <div class="row">${i.gone_at ? `<button data-do="ownAgain" data-id="${i.id}">I have it again</button>` : `
-        <button data-do="edit">Edit</button><button data-do="duplicate">Duplicate</button>
+        <button class="main" data-do="edit">Edit</button><button data-do="duplicate">Duplicate</button>
         ${W.hamper.has(i.id) ? '<button data-do="clean">Mark clean</button>' : ''}<button data-do="gone">No longer have</button>`}
         ${inUse(i.id) ? '' : '<button class="bad" data-do="deleteItem">Delete</button>'}</div>
       ${i.gone_at || D.locations.length < 2 ? '' : `<form data-form="move" class="row"><label>Move to <select name="to">${options(D.locations.filter(l => l.id !== homeOf(i)))}</select></label><button>Move</button></form>`}
       <h3>Dates worn</h3>${dates.length ? `<ul>${dates.map(d => `<li>${niceDate(d)}</li>`).join('')}</ul>` : '<p class="dim">Not worn yet.</p>'}
-      <h3>Past homes</h3>${past.length ? `<ul>${past.map(p => `<li>${esc(nameOf('locations', p.location_id))}, from ${niceDate(dayOf(p.at))}</li>`).join('')}</ul>` : '<p class="dim">Always been here.</p>'}`;
+      <h3>Past homes</h3>${past.length ? `<ul>${past.map(p => `<li>${esc(nameOf('locations', p.location_id))}, from ${niceDate(dayOf(p.at))}</li>`).join('')}</ul>` : '<p class="dim">Always been here.</p>'}</div></div>`;
   },
   edit(){
     const i = form.item, isNew = !form.before;
     return `${back}<h2>${form.copy ? 'Add a copy' : isNew ? 'Add item' : 'Edit item'}</h2><form data-form="item" class="stack">
       <div class="f"><label for="fPhoto">Photo</label><div class="big" id="preview">${picture(i)}</div><input id="fPhoto" type="file" accept="image/*" data-change="photo"></div>
-      <div class="f"><label for="fCat">Category</label><select id="fCat" name="category_id" required>${i.category_id ? '' : '<option value="">Choose a type</option>'}${options(D.categories, i.category_id)}</select></div>
+      <div class="f"><label for="fCat">Type</label><select id="fCat" name="category_id" required>${i.category_id ? '' : '<option value="">Choose a type</option>'}${options(D.categories, i.category_id)}</select></div>
       ${isNew ? `<div class="f"><label for="fHome">Home</label><select id="fHome" name="location" required>${options(D.locations, form.home)}</select></div>` : ''}
       <div class="f"><label for="fColor">Color (filled in from the photo)</label><input id="fColor" name="color" value="${esc(i.color)}" maxlength="60"></div>
       <div class="f"><label for="fBrand">Brand</label><input id="fBrand" name="brand" value="${esc(i.brand)}" maxlength="60"></div>
@@ -752,30 +760,31 @@ const SCREENS = {
   },
   fits(){
     return `<h2>Fits</h2>${D.fits.length ? `<ul class="plain">${[...D.fits].sort((a, b) => a.name.localeCompare(b.name)).map(f => `<li><strong>${esc(f.name)}</strong>
-      <div class="dim">${pieces(f.item_ids)}</div><div class="row"><button class="main" data-do="logFit" data-id="${f.id}">Wore it today</button>
+      <div class="hangers scroll"><i class="rail"></i><ol>${known(f.item_ids).map(i => `<li>${hung(i)}</li>`).join('')}</ol></div><div class="dim">${pieces(f.item_ids)}</div><div class="row"><button class="main" data-do="logFit" data-id="${f.id}">Wore it today</button>
       <button data-do="renameFit" data-id="${f.id}" aria-label="Rename ${esc(f.name)}">Rename</button><button class="bad" data-do="deleteFit" data-id="${f.id}" aria-label="Delete ${esc(f.name)}">Delete</button></div></li>`).join('')}</ul>`
       : '<p>No fits yet. Star an outfit after you save it, or pick clothes and choose Save as a fit in the Menu.</p>'}`;
   },
   history(){
     const all = [...D.outfits].sort((a, b) => b.worn_on.localeCompare(a.worn_on) || Date.parse(b.logged_at) - Date.parse(a.logged_at));
-    return `<h2>History</h2>${all.length ? `<ul class="plain">${all.slice(0, ui.shown).map(o => `<li><strong>${niceDate(o.worn_on)}</strong><div>${pieces(o.item_ids)}</div>
+    return `<h2>History</h2>${all.length ? `<ul class="plain">${all.slice(0, ui.shown).map(o => `<li><strong>${niceDate(o.worn_on)}</strong>${o.style ? ` <span class="dim">${o.style === 'elevated' ? 'Elevated' : 'Everyday'}</span>` : ''}<div class="thumbs" aria-hidden="true">${known(o.item_ids).map(i => picture(i)).join('')}</div><div class="dim">${pieces(o.item_ids)}</div>
       <div class="row"><button data-do="editOutfit" data-id="${o.id}">Edit</button><button class="bad" data-do="deleteOutfit" data-id="${o.id}">Delete</button></div></li>`).join('')}</ul>
       ${all.length > ui.shown ? '<button data-do="more">Show more</button>' : ''}` : '<p>No outfits yet.</p><button class="main" data-do="go" data-id="closet">Go to the closet</button>'}`;
   },
   settings(){
     const gone = D.items.filter(i => i.gone_at);
-    return `<h2>Homes</h2><ul class="plain">${D.locations.map(l => `<li class="row"><span style="flex:1">${esc(l.name)}</span><button data-do="renameHome" data-id="${l.id}" aria-label="Rename ${esc(l.name)}">Rename</button>
+    return `<h2>Settings</h2><h3>Homes</h3><ul class="plain">${D.locations.map(l => `<li class="row"><span style="flex:1">${esc(l.name)}</span><button data-do="renameHome" data-id="${l.id}" aria-label="Rename ${esc(l.name)}">Rename</button>
         ${homeUsed(l.id, D.items, D.settings) ? '' : `<button class="bad" data-do="deleteHome" data-id="${l.id}" aria-label="Delete ${esc(l.name)}">Delete</button>`}</li>`).join('')}</ul>
       <button data-do="addHome">Add home</button>
-      <h2>No longer have</h2>${gone.length ? `<ul class="plain">${gone.map(i => `<li class="row"><button data-do="item" data-id="${i.id}" style="flex:1;text-align:left">${esc(title(i))}</button><button data-do="ownAgain" data-id="${i.id}">Undo</button></li>`).join('')}</ul>` : '<p class="dim">Nothing here.</p>'}
-      <h2>Backup</h2><p class="dim">Download one about once a month. Supabase's free plan doesn't make its own.</p>
+      <h3>No longer have</h3>${gone.length ? `<ul class="plain">${gone.map(i => `<li class="row"><button data-do="item" data-id="${i.id}" style="flex:1;text-align:left">${esc(title(i))}</button><button data-do="ownAgain" data-id="${i.id}">Undo</button></li>`).join('')}</ul>` : '<p class="dim">Nothing here.</p>'}
+      <h3>Backup</h3><p class="dim">Download one about once a month. Supabase's free plan doesn't make its own.</p>
       <div class="row"><button data-do="backup">Download backup</button>${backupUrl ? `<a class="btn" href="${backupUrl}" download="${backupName()}">Save the file again</a>` : ''}</div><p id="backupMsg" role="status">${esc(backupMsg)}</p>
-      <h2>Account</h2><button data-do="signOut">Sign out</button>`;
+      <h3>Account</h3><button data-do="signOut">Sign out</button>`;
   }
 };
-const back = '<button data-do="back">← Back</button>';
+const back = '<button class="quiet" data-do="back">← Back</button>';
 const backupName = () => `closet-${today()}.closetbackup`;
 const homeUsed = (id, items, settings) => settings.current_location_id === id || items.some(i => i.places.some(p => p.location_id === id));
+const known = ids => ids.map(id => find('items', id)).filter(Boolean);
 const pieces = ids => ids.map(id => { const i = find('items', id); return i ? esc(title(i)) + (i.gone_at ? ' (no longer owned)' : '') : 'Deleted item'; }).join(', ');
 
 function render(){
@@ -828,6 +837,7 @@ const still = matchMedia('(prefers-reduced-motion:reduce)');
 const OUT = 'cubic-bezier(.16,1,.3,1)', HANGER = '<img class="hg" src="assets/hanger.png" alt="">';
 const daysAgo = d => Math.round((Date.parse(today()) - Date.parse(d))/864e5);
 const ago = d => !d ? 'Never worn' : daysAgo(d) < 2 ? ['Today', 'Yesterday'][daysAgo(d)] : `${daysAgo(d)} days ago`;
+const hung = i => `${HANGER}<span class="pr" role="img" aria-label="${esc(title(i))}">${picture(i)}</span>`;
 const rowsBy = (tab = ui.tab) => ui.by === 'type' && tab !== ALL ? 'color' : ui.by;
 let panels = [], drawn = '';                      // one per type: { el, tab, html, rows }
 let cur = 0, stale = false, drag = null, shown = null, sweeping = false;      // stale: a redraw is waiting. shown: the open card's piece
@@ -969,7 +979,7 @@ function backHTML(i){
   return `<div class="cloth">${path && link(path) ? `<span class="pic"><img src="${esc(link(path))}" data-path="${esc(path)}" data-label="" alt=""></span>` : ''}</div>
     <div class="sewn">${i.brand ? `${esc(i.brand)}<small>${esc(shortName(i, nameOf('categories', i.category_id)))}</small>` : esc(title(i))}</div>
     <div class="wears"><p>${dates.length ? `Worn ${plural(dates.length, 'time')}${used.size ? `, lately with ${used.size === 1 ? 'this' : 'these'}` : ''}` : 'Not worn yet'}</p><i class="rail"></i>
-      <ol>${(days.length ? days : [{}]).map(({ day, mate }, k) => `<li><span class="hung" style="animation-delay:${k*70}ms">${HANGER}${mate ? `<span class="pr" role="img" aria-label="With ${esc(title(mate))}">${picture(mate)}</span>` : ''}</span>${day ? new Date(day + 'T12:00').toLocaleDateString(undefined, { month:'short', day:'numeric' }) : ''}</li>`).join('')}</ol></div>
+      <ol>${(days.length ? days : [{}]).map(({ day, mate }, k) => `<li><span class="hung" style="animation-delay:${k*70}ms">${mate ? hung(mate) : HANGER}</span>${day ? new Date(day + 'T12:00').toLocaleDateString(undefined, { month:'short', day:'numeric' }) : ''}</li>`).join('')}</ol></div>
     <div class="foot"><p>${dates.length ? `Last worn ${last.toLowerCase()}. ` : ''}${i.fit ? `${FITS[i.fit]} fit. ` : ''}Kept at ${esc(nameOf('locations', homeOf(i)))}.${W.hamper.has(i.id) ? ' In the hamper.' : ''}</p><button data-do="about">Everything about this</button></div>`;
 }
 function openRack(id){
@@ -1262,6 +1272,7 @@ function go(next){
   dropCard();
   view = { from:view, ...next };
   hideNote(); render(); scrollTo(0, 0);
+  if (!still.matches && view.name !== 'closet') $('#main').animate([{ opacity:0, transform:'translateY(14px)' }, { opacity:1, transform:'none' }], { duration:320, easing:OUT });
   return true;
 }
 function openItem(id){
