@@ -36,21 +36,22 @@ A private closet that works out wears, the hamper and each category's rotation f
 ## Capabilities and Constraints
 
 **What it does**
-- 15 category tabs with a photo grid, least recently worn first. Filters by home and by worn or not worn this rotation.
-- Items with photo, category, color, brand, fit, home and gift giver, plus times worn, dates worn and past homes. A basic color is suggested from the photo.
-- Outfit logging for today or a past day, saved fits, outfit history, hamper and "I did the wash", moving, duplicating, "No longer have", backup and restore.
+- 16 types of clothes plus Everything, hanging on racks of at most 15, never worn and least recently worn first. Racks can be grouped by home, color, type, last worn, rotation, fit, or not at all.
+- Items with photo, type, color, brand, optional description, fit, home and gift giver, plus times worn, dates worn and past homes. A basic color is suggested from the photo.
+- An outfit bar that logs today or a past day as Everyday or Elevated and fills in the last Pants and Shoes. Saved fits, outfit history, hamper and "I did the wash", moving, duplicating, "No longer have", backup and restore.
 
 **Limits**
 - One `index.html` with no framework or build step, meant for GitHub Pages. Supabase handles sign-in, data and private photos.
 - Free services only. No AI, weather or anything else that costs money.
 - Clothes and photos go only to the owner's own Supabase project, never to another company's service.
 - Needs a connection. Nothing shows as saved until the database confirms it.
-- Photos vary: phone pictures on different backgrounds, shrunk to 1000 pixels, with 300-pixel copies for the grid. An item may have no photo.
+- Photos vary: phone pictures on different backgrounds, shrunk to 1000 pixels, with 480-pixel copies for the cards. An item may have no photo.
 - The code is meant for a public repository, so no personal data goes in any committed file.
 
 **Words the app uses**
-- **Rotation:** wearing every piece in a category at a home once before repeating.
-- **Hamper:** worn since its last wash. Shoes, suits, ties and accessories never enter it.
+- **Type:** a kind of clothing, such as Hoodies. The code and database call it a category.
+- **Rotation:** wearing every piece of a type at a home once before repeating.
+- **Hamper:** worn since its last wash. Pants, shoes, suits, ties and accessories never enter it. Golf Pants and Sweatpants do.
 - **Fit:** a saved outfit. The same word also labels an item's cut (loose, standard, tight).
 - **Home:** a place where clothes are kept.
 
@@ -59,14 +60,15 @@ A private closet that works out wears, the hamper and each category's rotation f
 - The name is "Closet".
 - The owner's binding request: "cool and unique features that present the information and clothes in a way thats not typical for a website. it can have a relatively simple and standard layout but should have some movement and flow".
 
-**Undecided:** the final look. The current plain style is a placeholder until the basics work. A closet theme with drawers or armoires is an earlier idea, not a decision.
+**The look:** a real, well-lit walnut closet. Clothes hang as cream photo cards from wooden hangers on steel bars, under shelves with a warm light. Marcellus for names and headings, Jost for the rest. Saving an outfit sweeps ribbons of the day's own clothes across the screen.
 
 ## Evidence on Hand
 
-- `docs/designs/closet.md`: the full plan and rules (kept out of the repository).
+- `docs/designs/closet.md`: the full plan and rules. `docs/designs/closet-look.md`: the design. Both are kept out of the repository.
 - `index.html`: the working app.
 - `test.js`: tests for the rules and saving.
-- No real clothing photos, logo or other brand assets yet. Do not present made-up clothes as the owner's.
+- `assets/`: the walnut and hanger pictures and both fonts, with their licenses.
+- No real clothing photos or logo yet. Do not present made-up clothes as the owner's.
 
 ## Product Principles
 
