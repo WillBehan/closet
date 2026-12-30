@@ -58,7 +58,8 @@ function fakeSupabase(uid){
 // Just enough of a browser to load the page's code.
 const el = () => ({ innerHTML:'', value:'', hidden:false, dataset:{}, style:{}, classList:{ add(){}, remove(){} }, querySelector:() => null, focus(){}, scrollIntoView(){} });
 const found = {}, listen = { addEventListener(){} };
-const page = vm.createContext({ console, URL, Blob, AbortSignal, FormData, crypto, setTimeout, scrollTo(){}, navigator:{ onLine:true },
+const errors = [];       // what the page wrote to the browser's error log
+const page = vm.createContext({ console:{ ...console, error:e => errors.push(e) }, URL, Blob, AbortSignal, FormData, crypto, setTimeout, scrollTo(){}, navigator:{ onLine:true },
   document:{ ...listen, querySelector:s => found[s] = found[s] || el(), createElement:el, body:el() } });
 page.window = Object.assign(page, listen);
 vm.runInContext(code, page);
@@ -216,6 +217,58 @@ test('an outfit whose reply was lost is saved once, and picks stay until then', 
   assert.equal(fake.db.outfits.length, 1); assert.equal(run('draft.picks.length'), 0);
   run('DO.noteAction()'); await settle();
   assert.equal(fake.db.outfits.length, 0, 'Undo removes it');
+});
+test('Cancel after a lost reply takes the save back, or keeps the picks if it cannot', async () => {
+  await ready(); page.a = await addItem(); page.b = await addItem(); run('$("#app").hidden = false; render()');
+  const trySave = async () => { fake.loseReply = true; run('saveOutfit()'); await settle(); };
+  run('draft.picks = [a.id]'); await trySave(); assert.equal(fake.db.outfits.length, 1, 'the database did save it');
+  fake.broken = act => act === 'delete';
+  run('DO.dropDraft()'); await settle();
+  assert.equal(run('draft.picks.length'), 1); assert(/Not canceled/.test(found['#note'].innerHTML));
+  fake.broken = null; run('DO.noteAction()'); await settle();
+  assert.equal(fake.db.outfits.length, 0); assert.equal(run('draft.picks.length'), 0);
+  run('draft.picks = [a.id]'); await trySave();
+  await run(`put('outfits', { id:newId(), worn_on:'2020-01-02', item_ids:[a.id], logged_at:'${at(2)}' })`);
+  run('DO.editOutfit(D.outfits[0].id)'); await settle();
+  assert.equal(fake.db.outfits.length, 1, 'opening an old outfit drops the unsaved one too'); assert.equal(run('draft.editing.worn_on'), '2020-01-02');
+  run('DO.dropDraft(); draft.picks = [a.id]; go({ name:"log" })'); await trySave(); assert.equal(fake.db.outfits.length, 2);
+  run('DO.pick(a.id); go({ name:"closet" })'); await settle();
+  assert.equal(fake.db.outfits.length, 1, 'so does clearing the picks and leaving');
+  run('DO.editOutfit(D.outfits[0].id)');
+  run('draft.picks = [b.id]'); await trySave(); assert.equal(fake.db.outfits[0].item_ids[0], page.b.id);
+  run('DO.dropDraft()'); await settle();
+  assert.equal(fake.db.outfits[0].item_ids[0], page.a.id, 'a canceled edit goes back'); assert.equal(run('view.name'), 'history');
+  run('DO.editOutfit(D.outfits[0].id); draft.picks = [b.id]'); await trySave(); fake.db.outfits = [];
+  run('DO.dropDraft()'); await settle(); assert.equal(run('draft.editing'), null, 'an outfit deleted on another device can still be canceled');
+});
+test('editing an outfit keeps its logged time, and Undo brings back the date and pieces', async () => {
+  await ready(); page.a = await addItem(); page.b = await addItem(); run('$("#app").hidden = false; render()');
+  await run(`put('outfits', { id:newId(), worn_on:'2020-01-02', item_ids:[a.id], logged_at:'${at(2)}' })`);
+  run(`DO.editOutfit(D.outfits[0].id); draft.picks = [b.id]; draft.date = '2020-01-03'; saveOutfit()`); await settle();
+  const now = () => { const o = fake.db.outfits[0]; return [o.worn_on, o.item_ids.join(), o.logged_at].join(); };
+  assert.equal(now(), ['2020-01-03', page.b.id, at(2)].join());
+  run('DO.noteAction()'); await settle();
+  assert.equal(now(), ['2020-01-02', page.a.id, at(2)].join()); assert.equal(fake.db.outfits.length, 1);
+});
+test('logging a fit asks about pieces I no longer own and leaves them out', async () => {
+  await ready(); page.a = await addItem(); page.b = await addItem(); run('$("#app").hidden = false; render()');
+  await run(`patch('items', b.id, { gone_at:now() })`);
+  await run(`put('fits', { id:newId(), name:'Usual', item_ids:[a.id, b.id] })`); run('render()');
+  run('answer = false; logFit(D.fits[0])'); await settle();
+  assert(/no longer owned/.test(run('asked'))); assert.equal(fake.db.outfits.length, 0);
+  run('answer = true; logFit(D.fits[0])'); await settle();
+  assert.equal(fake.db.outfits[0].item_ids.join(), page.a.id); assert.equal(fake.db.outfits[0].worn_on, run('today()'));
+  run('DO.noteAction()'); await settle(); assert.equal(fake.db.outfits.length, 0, 'Undo removes it');
+});
+test('a deleted piece leaves the picks', async () => {
+  await ready(); page.a = await addItem(); page.b = await addItem();
+  run('draft.picks = [a.id, b.id]'); await run('deleteItem(a)');
+  assert.equal(run('draft.picks.join()'), page.b.id);
+});
+test('the real cause of an error is written to the browser log', async () => {
+  await ready(); errors.length = 0;
+  run(`problem(new TypeError('a slip in the page'))`);
+  assert.equal(errors.length, 1); assert.equal(errors[0].message, 'a slip in the page');
 });
 test('a retried move is recorded once, and another device\'s move survives an edit', async () => {
   await ready(); const { id } = await addItem(); page.id = id;

@@ -261,7 +261,7 @@ async function remove(table, id){
 }
 
 /* Runs one save at a time. Nothing shows as saved until work() has finished. */
-async function run(work, done){
+async function run(work, done, said){
   if (busy) { note('Still working on something else. Try again when it finishes.'); return; }
   busy = true; writes++; hideNote();
   const focused = document.activeElement;
@@ -273,7 +273,7 @@ async function run(work, done){
   document.body.classList.remove('busy');
   $('#app').inert = false;
   if (focused && focused.isConnected) focused.focus({ preventScroll:true });
-  if (failed) problem(failed, () => run(work, done));
+  if (failed) problem(failed, () => run(work, done, said), said);
   else { if (done) done(result); render(); }
 }
 
@@ -434,6 +434,7 @@ const again = '<button class="main" data-do="retry">Try again</button>';
 const waiting = () => unsaved() ? ' What you were adding is still in this tab, so keep it open.' : '';
 const signedOut = e => e.status === 401 || e.status === 403 || /jwt|not authenticated/i.test(e.message);
 function reason(e){
+  console.error(e);          // the message below can hide a slip in this page
   if (!navigator.onLine) return "You're offline.";
   if (!e.status || e.status >= 500) return "Can't reach Supabase. It may be paused, or your connection may be down.";
   return e.message;
@@ -444,12 +445,12 @@ function fail(e){
   else gate('Closet', esc(reason(e)) + waiting(), `<div class="row">${again}<a class="btn" href="${DASHBOARD}" target="_blank" rel="noopener">Open Supabase</a></div>`);
 }
 /* A save did not go through: the page stays as it is, so nothing typed or picked is lost. */
-function problem(e, redo){
+function problem(e, redo, said = 'Not saved.'){
   if (signedOut(e)) { signInGate('Please sign in again, then save once more.' + waiting()); return; }
   if (e.code === EXISTS) { D = null; load().then(() => note(e.message)); return; }
   if (e.code === '23505') { note('That name is already used.'); return; }
   const temporary = !navigator.onLine || !e.status || e.status >= 500;
-  note(`Not saved. ${reason(e)}`, temporary ? { text:'Try again', go:redo } : null);
+  note(`${said} ${reason(e)}`, temporary ? { text:'Try again', go:redo } : null);
 }
 function signInGate(text){
   gate('Closet', text || 'Sign in to see your closet.', `<form data-form="signIn">
@@ -688,7 +689,7 @@ function go(next){
     if (form && form.uploaded) dropPhoto(form.uploaded);
     form = null; formTouched = false;
   }
-  if (view.name === 'log' && !draft.picks.length && !draft.editing) draft = freshDraft();
+  if (view.name === 'log' && !draft.picks.length && !draft.editing) leaveDraft(() => {});
   view = { from:view, ...next };
   hideNote(); render(); scrollTo(0, 0);
   return true;
@@ -747,6 +748,13 @@ function saveOutfit(){
     undoable('Outfit saved.', () => old ? patch('outfits', old.id, { worn_on:old.worn_on, item_ids:old.item_ids }) : remove('outfits', d.id));
   });
 }
+/* Clears the picks. A save that seemed to fail may still have gone through, so it is taken back first. */
+function leaveDraft(next){
+  const { id, logged, editing:old } = draft, clear = () => { draft = freshDraft(); next(); };
+  if (!logged) { clear(); return; }
+  run(() => old ? patch('outfits', old.id, { worn_on:old.worn_on, item_ids:old.item_ids }).catch(e => { if (e.status !== 404) throw e; })
+    : remove('outfits', id), clear, 'Not canceled.');
+}
 /* logged_at stays as it was: an edit must not make washed clothes dirty again. */
 const changed2 = (old, d) => ({ item_ids:d.picks, ...changed({ worn_on:old.worn_on }, { worn_on:d.date }) });
 
@@ -789,6 +797,7 @@ async function deleteItem(i){
   for (const t of ['outfits', 'fits'])
     if (check(await sb.from(t).select('id').contains('item_ids', [i.id]).limit(1)).length) throw IN_USE();
   await remove('items', i.id);
+  draft.picks = draft.picks.filter(id => id !== i.id);
   await dropPhoto(i.photo_id);
 }
 async function deleteHome(id){
@@ -838,8 +847,7 @@ const DO = {
   dropDraft(){
     const edited = draft.editing;
     if (!edited && !confirm('Clear these picks?')) return;
-    draft = freshDraft();
-    edited ? go({ name:'history' }) : render();
+    leaveDraft(() => edited ? go({ name:'history' }) : render());
   },
   saveFit(){
     const id = newId(), item_ids = draft.picks.filter(p => find('items', p));
@@ -849,9 +857,11 @@ const DO = {
   deleteFit(id){ if (confirm(`Delete the fit ${find('fits', id).name}?`)) run(() => remove('fits', id)); },
   editOutfit(id){
     if (draft.picks.length && !confirm('Replace the picks you have not saved?')) return;
-    const o = find('outfits', id);
-    draft = { ...freshDraft(), date:o.worn_on, dated:true, picks:[...o.item_ids], editing:o };
-    go({ name:'log' });
+    leaveDraft(() => {
+      const o = find('outfits', id);
+      draft = { ...freshDraft(), date:o.worn_on, dated:true, picks:[...o.item_ids], editing:o };
+      go({ name:'log' });
+    });
   },
   deleteOutfit(id){ const o = find('outfits', id); run(() => remove('outfits', id), () => undoable('Outfit deleted.', () => put('outfits', o))); },
   more(){ ui.shown += 50; render(); },
